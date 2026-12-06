@@ -48,7 +48,7 @@
           </div>
 
           <span
-            class="badge badge-sm badge-ghost font-mono text-[9px] uppercase px-2 py-0.5 rounded border border-base-300/60 font-bold shrink-0 text-base-content/80"
+            class="badge badge-sm badge-ghost font-mono uppercase border-base-300/60 font-bold shrink-0 text-base-content/80"
           >
             {typeName}
           </span>
@@ -57,23 +57,23 @@
         <!-- Badges / Metadata Row -->
         <div class="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
           {#if col.isPk}
-            <span class="badge badge-warning badge-xs font-mono font-bold text-[9px] gap-1 px-1.5 py-0.5">
+            <span class="badge badge-soft badge-warning badge-xs font-mono font-bold">
               PK
             </span>
           {/if}
 
           {#if col.notNull}
-            <span class="badge badge-neutral badge-xs font-mono text-[9px] opacity-75 px-1.5 py-0.5" title="NOT NULL constraint">
+            <span class="badge badge-soft badge-neutral badge-xs font-mono" title="NOT NULL constraint">
               Not Null
             </span>
           {:else}
-            <span class="badge badge-ghost badge-xs font-mono text-[9px] opacity-50 px-1.5 py-0.5" title="Nullable column">
+            <span class="badge badge-ghost badge-xs font-mono opacity-60" title="Nullable column">
               Nullable
             </span>
           {/if}
 
           {#if col.isReferences}
-            <span class="badge badge-secondary badge-xs font-mono text-[9px] font-semibold gap-1 px-1.5 py-0.5" title="Foreign Key Reference">
+            <span class="badge badge-soft badge-secondary badge-xs font-mono font-semibold gap-1" title="Foreign Key Reference">
               <Link class="w-2.5 h-2.5" />
               FK
             </span>

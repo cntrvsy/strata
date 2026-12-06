@@ -105,7 +105,7 @@
     class="z-50!"
   >
     <div
-      class="flex items-center gap-0.5 bg-base-100/95 border border-base-300 shadow-xl px-1 py-0.5 rounded-xl text-base-content select-none animate-in fade-in zoom-in-95 duration-100"
+      class="flex items-center gap-0.5 bg-base-100/95 border border-base-300 shadow-xl px-1 py-0.5 rounded-xl text-base-content select-none"
       role="toolbar"
       aria-label="Node quick actions"
     >

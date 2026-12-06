@@ -40,31 +40,15 @@
     >
     <div class="flex gap-1">
       {#if isPublic}
-        <span
-          class="badge badge-xs bg-info/10 text-info border-info/20 px-1 py-0.5 rounded text-[8px] font-bold"
-          >PUBLIC</span
-        >
+        <span class="badge badge-xs badge-soft badge-info font-bold">PUBLIC</span>
       {/if}
       {#if cors}
-        <span
-          class="badge badge-xs bg-success/10 text-success border-success/20 px-1 py-0.5 rounded text-[8px] font-bold"
-          >CORS</span
-        >
+        <span class="badge badge-xs badge-soft badge-success font-bold">CORS</span>
       {/if}
     </div>
   </div>
 
   <div class="flex flex-col gap-2">
-    <div
-      class="p-2.5 rounded-box bg-info/10 border border-info/20 text-info flex flex-col gap-0.5 text-[10px]"
-    >
-      <span class="font-bold uppercase tracking-wider text-[9.5px]"
-        >Cloudflare R2 Object Storage Bucket</span
-      >
-      <span class="text-base-content/75 font-mono text-[9px]"
-        >Worker Access: env.{tableName}.get(key)</span
-      >
-    </div>
 
     {#if data.strata?.bucket_name}
       <div

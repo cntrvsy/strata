@@ -8,10 +8,8 @@
 <script lang="ts">
   import { Handle, Position } from "@xyflow/svelte";
   import { schemaState } from "#lib/state";
-  import { PlatformService } from "#lib/services/platform";
   import NodeQuickActions from "./NodeQuickActions.svelte";
   import { FingerprintPattern, Building2, Link2 } from "lucide-svelte";
-  import { toast } from "svelte-sonner";
 
   interface IdentityNodeProps {
     id?: string;
@@ -65,68 +63,26 @@
       ? {
           name: "Clerk",
           badge: "Clerk Auth",
-          gradient: "from-purple-500/20 via-indigo-500/10 to-transparent",
-          border: "border-purple-500/40 hover:border-purple-500/80",
-          glow: "ring-purple-500/30",
-          badgeClass: "badge-secondary",
+          gradient: "from-accent/20 via-primary/10 to-transparent",
+          border: "border-accent/40 hover:border-accent/80",
+          glow: "ring-accent/30",
+          badgeClass: "badge-soft badge-accent",
           icon: FingerprintPattern,
-          textColor: "text-purple-400",
+          textColor: "text-accent",
           docsUrl: "https://clerk.com/docs/integrations/webhooks/sync-data",
         }
       : {
           name: "WorkOS",
           badge: "WorkOS SSO",
-          gradient: "from-emerald-500/20 via-teal-500/10 to-transparent",
-          border: "border-emerald-500/40 hover:border-emerald-500/80",
-          glow: "ring-emerald-500/30",
-          badgeClass: "badge-accent",
+          gradient: "from-success/20 via-secondary/10 to-transparent",
+          border: "border-success/40 hover:border-success/80",
+          glow: "ring-success/30",
+          badgeClass: "badge-soft badge-success",
           icon: Building2,
-          textColor: "text-emerald-400",
+          textColor: "text-success",
           docsUrl: "https://workos.com/docs/events",
         },
   );
-
-  const mirrorTableName = $derived(isClerk ? "clerkUsers" : "workosUsers");
-  const snippet = $derived(
-    isClerk
-      ? `// Recommended D1 Webhook User Mirror
-export const clerkUsers = sqliteTable("clerkUsers", {
-  id: text("id").primaryKey(), // Clerk User ID (user_2...)
-  clerkUserId: text("clerk_user_id").notNull().unique(),
-  email: text("email").notNull(),
-  firstName: text("first_name"),
-  lastName: text("last_name"),
-  imageUrl: text("image_url"),
-  createdAt: integer("created_at", { mode: "timestamp" }),
-  updatedAt: integer("updated_at", { mode: "timestamp" })
-});`
-      : `// Recommended D1 WorkOS Users Mirror
-export const workosUsers = sqliteTable("workosUsers", {
-  id: text("id").primaryKey(),
-  workosUserId: text("workos_user_id").notNull().unique(),
-  workosOrgId: text("workos_org_id"),
-  email: text("email").notNull(),
-  firstName: text("first_name"),
-  lastName: text("last_name"),
-  createdAt: integer("created_at", { mode: "timestamp" }),
-  updatedAt: integer("updated_at", { mode: "timestamp" })
-});`,
-  );
-
-  let copied = $state(false);
-
-  async function handleCopySnippet() {
-    const ok = await PlatformService.writeClipboard(snippet);
-    if (ok) {
-      copied = true;
-      toast.success(`Copied ${mirrorTableName} Schema Snippet`, {
-        description: "Paste into your schema file in VS Code or Cursor.",
-      });
-      setTimeout(() => {
-        copied = false;
-      }, 2000);
-    }
-  }
 </script>
 
 <NodeQuickActions {nodeId} nodeType="identity" {selected} />

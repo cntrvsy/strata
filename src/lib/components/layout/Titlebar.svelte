@@ -22,7 +22,6 @@
     Settings,
     Menu,
     CircleArrowUp,
-    BadgeQuestionMark,
     Compass,
     Info,
     BookOpen,
@@ -110,7 +109,6 @@
     const el = document.querySelector(".svelte-flow__viewport") as HTMLElement;
     if (!el || !schemaState.nodes.length) return;
 
-    schemaState.machine.send("SAVE");
     try {
       const nodesBounds = getNodesBounds(schemaState.nodes);
       const padding = 100;
@@ -152,7 +150,6 @@
       a.href = dataUrl;
       a.download = `strata-${schemaState.filePath?.split(/[/\\]/).pop() || "schema"}-${Date.now()}.png`;
       a.click();
-      schemaState.machine.send("SUCCESS");
 
       // Show the export successful toast for 4 seconds
       schemaState.showExportToast = true;
@@ -161,7 +158,10 @@
       }, 4000);
     } catch (err: any) {
       console.error("[Strata] Capture failed:", err);
-      schemaState.machine.send("FAIL");
+      const { toast } = await import("svelte-sonner");
+      toast.error("PNG Export Failed", {
+        description: err?.message || "Unable to capture diagram canvas.",
+      });
     }
   }
 </script>
@@ -259,7 +259,7 @@
                 <button
                   class="flex items-center justify-between rounded-field py-1.5 px-2 text-[11px] {schemaState.sandboxTemplateKey ===
                   tpl.key
-                    ? 'active font-bold'
+                    ? 'menu-active font-bold'
                     : ''}"
                   onclick={() => {
                     closeDropdown();
@@ -370,7 +370,7 @@
       <!-- Unified Save & Layout Status (Left Side) -->
       {#if schemaState.hasUnsavedChanges}
         <div
-          class="flex items-center gap-1.5 px-2 py-0.5 rounded-field bg-warning/10 text-warning text-[10px] font-semibold animate-in fade-in duration-150 shrink-0 select-none"
+          class="flex items-center gap-1.5 px-2 py-0.5 rounded-field bg-warning/10 text-warning text-[10px] font-semibold shrink-0 select-none"
           title="Unsaved changes pending auto-save"
         >
           <span class="w-1.5 h-1.5 rounded-full bg-warning animate-pulse"></span>
@@ -378,7 +378,7 @@
         </div>
       {:else if schemaState.isRecentlySaved}
         <div
-          class="flex items-center gap-1.5 px-2 py-0.5 rounded-field bg-success/10 text-success text-[10px] font-semibold animate-in fade-in duration-150 shrink-0 select-none"
+          class="flex items-center gap-1.5 px-2 py-0.5 rounded-field bg-success/10 text-success text-[10px] font-semibold shrink-0 select-none"
           title="Layout saved to schema"
         >
           <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
@@ -476,7 +476,7 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul
           tabindex="0"
-          class="dropdown-content menu bg-base-100 border border-base-300/80 rounded-box z-50 w-56 p-1.5 shadow-2xl mt-1 gap-0.5 animate-in fade-in slide-in-from-top-2 duration-150"
+          class="dropdown-content menu bg-base-100 border border-base-300/80 rounded-box z-50 w-56 p-1.5 shadow-2xl mt-1 gap-0.5"
         >
           {#if schemaState.filePath || schemaState.isSandboxMode}
             <li>

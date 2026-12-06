@@ -9,8 +9,6 @@
   import { Handle, Position, useUpdateNodeInternals } from "@xyflow/svelte";
   import { tick } from "svelte";
   import { schemaState } from "#lib/state";
-  import { PlatformService } from "#lib/services/platform";
-  import { toast } from "svelte-sonner";
   import NodeQuickActions from "./NodeQuickActions.svelte";
   import {
     HardDrive,
@@ -105,24 +103,6 @@
   const hasAuditWarning = $derived(
     nodeAuditIssues.some((i) => i.severity === "warning"),
   );
-
-  function handleOpenEditor() {
-    schemaState.activeInspectorNodeId = nodeId;
-    if (schemaState.isSandboxMode) {
-      toast.info("Sandbox Mode Active", {
-        description: `Inspecting "${nodeId}". Open a schema file on disk to jump straight to source code.`,
-      });
-      return;
-    }
-    const targetFile =
-      data.moduleInfo?.sourceFilePath ||
-      schemaState.getTargetFilePath(nodeId) ||
-      schemaState.filePath;
-    const line = data.line;
-    if (targetFile) {
-      PlatformService.openInEditor(targetFile, line);
-    }
-  }
 
   const updateNodeInternals = useUpdateNodeInternals();
   let didMount = false;
@@ -247,7 +227,7 @@
     >
       {#if data.strata?.public}
         <span
-          class="badge badge-xs bg-info/20 text-info border border-info/40 text-[9px] font-mono gap-1"
+          class="badge badge-xs badge-soft badge-info text-[9px] font-mono gap-1"
           title="Publicly Readable Bucket"
         >
           <Globe class="w-2.5 h-2.5" />
@@ -274,7 +254,7 @@
 
       {#if data.strata?.cors}
         <span
-          class="badge badge-xs bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[9px] font-mono gap-1"
+          class="badge badge-xs badge-soft badge-success text-[9px] font-mono gap-1"
           title="Cross-Origin Resource Sharing Enabled"
         >
           <ShieldCheck class="w-2.5 h-2.5" />

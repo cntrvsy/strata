@@ -70,6 +70,7 @@
   $effect(() => {
     if (schemaState.activeInspectorNodeId) {
       activeTab = "fields";
+      snippetView = "entity";
     }
   });
 
@@ -128,7 +129,7 @@
       {@const nodeIssues = schemaState.getNodeAuditIssues(selectedNode.id)}
 
       <div
-        class="w-full h-full max-h-full bg-base-100 border-l border-base-300 flex flex-col min-h-0 overflow-hidden animate-in slide-in-from-right-8 duration-300"
+        class="w-full h-full max-h-full bg-base-100 border-l border-base-300 flex flex-col min-h-0 overflow-hidden"
         data-testid="inspector-panel"
       >
         <!-- Header -->
@@ -177,6 +178,7 @@
                   return;
                 }
                 const targetFile =
+                  (data as any)?.strata?.path ||
                   moduleInfo?.sourceFilePath ||
                   schemaState.getTargetFilePath(selectedNode.id) ||
                   schemaState.filePath;
@@ -202,7 +204,8 @@
         <!-- JSDoc Audit Warnings (if any) -->
         {#if nodeIssues.length > 0}
           <div
-            class="mx-5 mt-4 p-3 rounded-box bg-warning/10 border border-warning/20 flex flex-col gap-2"
+            role="alert"
+            class="alert alert-soft alert-warning mx-5 mt-4 rounded-box flex flex-col items-stretch gap-2 p-3"
           >
             <div class="flex items-center gap-2 text-warning text-xs font-bold">
               <TriangleAlert class="w-4 h-4 shrink-0" />
@@ -231,7 +234,7 @@
 
         <!-- Tabs Navigation -->
         <div
-          class="tabs tabs-boxed rounded-box bg-base-200/80 p-1 mx-5 mt-4 flex select-none shrink-0 border border-base-300"
+          class="tabs tabs-box rounded-box bg-base-200/80 p-1 mx-5 mt-4 flex select-none shrink-0 border border-base-300"
         >
           <button
             class="tab tab-sm grow rounded-field transition-all text-xs font-semibold py-1.5 {activeTab ===
@@ -240,7 +243,7 @@
               : 'text-base-content/75 hover:text-base-content'}"
             onclick={() => (activeTab = "fields")}
           >
-            Structure ({data.columns.length})
+            Structure ({data.columns?.length || 0})
           </button>
           <button
             class="tab tab-sm grow rounded-field transition-all text-xs font-semibold py-1.5 {activeTab ===
@@ -319,7 +322,7 @@
                             : "Virtual"}
                     {@const relNames: string[] = ((edge.data as any)?.relationNames as string[]) || []}
                     <div
-                      class="bg-base-200/40 p-3 rounded-box flex flex-col gap-2 border border-base-300/60 hover:border-base-300 transition-all group animate-in fade-in duration-150 shadow-2xs"
+                      class="bg-base-200/40 p-3 rounded-box flex flex-col gap-2 border border-base-300/60 hover:border-base-300 transition-all group shadow-2xs"
                     >
                       <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
@@ -402,13 +405,16 @@
 
                         {#if isVirtual && !isSynthetic}
                           <div
-                            class="text-[9px] text-amber-500/90 bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded mt-0.5 leading-relaxed"
+                            role="alert"
+                            class="alert alert-soft alert-warning text-[9.5px] p-2 mt-0.5 leading-relaxed"
                           >
-                            Virtual Drizzle relation without SQLite foreign key
-                            constraint. Consider adding <code
-                              class="font-mono text-[9px] font-bold"
-                              >.references()</code
-                            > for SQL data integrity.
+                            <span>
+                              Virtual Drizzle relation without SQLite foreign key
+                              constraint. Consider adding <code
+                                class="font-mono font-bold"
+                                >.references()</code
+                              > for SQL data integrity.
+                            </span>
                           </div>
                         {/if}
                       </div>

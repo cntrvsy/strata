@@ -11,7 +11,7 @@
 
 {#if schemaState.machine.current === "BUSY" && !schemaState.filePath}
   <div
-    class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-base-100/20 backdrop-blur-[1px] animate-in fade-in duration-200"
+    class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-base-100/20 backdrop-blur-[1px]"
     data-testid="loading-overlay"
   >
     <div

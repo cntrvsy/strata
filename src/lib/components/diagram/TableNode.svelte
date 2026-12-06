@@ -9,8 +9,6 @@
   import { Handle, Position, useUpdateNodeInternals } from "@xyflow/svelte";
   import { tick } from "svelte";
   import { schemaState } from "#lib/state";
-  import { PlatformService } from "#lib/services/platform";
-  import { toast } from "svelte-sonner";
   import NodeQuickActions from "./NodeQuickActions.svelte";
   import {
     Database,
@@ -66,6 +64,7 @@
       bgHover: "group-hover/node:bg-primary/20",
       text: "text-primary",
       border: "hover:border-primary/50",
+      borderSelected: "border-primary ring-2 ring-primary/30",
       borderTop: "border-t-primary",
       badge: "badge-primary",
     },
@@ -77,6 +76,7 @@
       bgHover: "group-hover/node:bg-secondary/20",
       text: "text-secondary",
       border: "hover:border-secondary/50",
+      borderSelected: "border-secondary ring-2 ring-secondary/30",
       borderTop: "border-t-secondary",
       badge: "badge-secondary",
     },
@@ -88,6 +88,7 @@
       bgHover: "group-hover/node:bg-accent/20",
       text: "text-accent",
       border: "hover:border-accent/50",
+      borderSelected: "border-accent ring-2 ring-accent/30",
       borderTop: "border-t-accent",
       badge: "badge-accent",
     },
@@ -99,6 +100,7 @@
       bgHover: "group-hover/node:bg-info/20",
       text: "text-info",
       border: "hover:border-info/50",
+      borderSelected: "border-info ring-2 ring-info/30",
       borderTop: "border-t-info",
       badge: "badge-info",
     },
@@ -204,7 +206,7 @@
 >
   <div
     class="bg-base-100 border rounded-box overflow-hidden transition-colors duration-150 border-t-4 {config.borderTop} {selected
-      ? `border-${config.color} ring-2 ring-${config.color}/30`
+      ? config.borderSelected
       : `border-base-300 ${config.border}`} {dragging
       ? 'shadow-2xl scale-[1.02]'
       : 'shadow-md'}"
@@ -232,11 +234,11 @@
           <span class="badge badge-xs badge-ghost border-base-300 font-mono text-[8px] px-1 py-0 opacity-80" title="2-hop transitive connection">2-hop</span>
         {/if}
         {#if hiddenHighlightedCount > 0}
-          <span class="badge badge-xs badge-warning/20 border-warning/40 text-warning font-mono text-[8px] px-1 py-0" title="Connected column hidden in compact view">+{hiddenHighlightedCount} rel</span>
+          <span class="badge badge-xs badge-soft badge-warning font-mono text-[8px]" title="Connected column hidden in compact view">+{hiddenHighlightedCount} rel</span>
         {/if}
         {#if data.moduleInfo && !data.moduleInfo.isRootFile}
           <span
-            class="badge badge-sm badge-ghost border-base-300/80 font-mono text-[9px] text-base-content/70 px-1.5 py-0.5 rounded flex items-center gap-1"
+            class="badge badge-sm badge-ghost border-base-300/80 font-mono text-[9px] text-base-content/70 flex items-center gap-1"
             title={`Defined in ${data.moduleInfo.sourceFilePath}`}
           >
             <Folder class="w-3 h-3" />
@@ -245,7 +247,7 @@
         {/if}
         {#if (data as any).isBetterAuth}
           <span
-            class="badge badge-sm badge-secondary/20 border border-secondary/40 text-secondary font-semibold text-[9px] px-1.5 py-0.5 rounded flex items-center gap-1"
+            class="badge badge-sm badge-soft badge-secondary font-semibold text-[9px] flex items-center gap-1"
             title="Managed by Better Auth"
           >
             <ShieldCheck class="w-3 h-3" />
@@ -297,7 +299,7 @@
         {@const isColActive = schemaState.highlightGraph.isColumnHighlighted(nodeId, col.name)}
         <div
           class="relative px-3 py-2 rounded-field flex items-center justify-between hover:bg-base-200/50 transition-colors duration-150 group/row {isPk
-            ? 'bg-amber-500/5'
+            ? 'bg-warning/5'
             : ''} {isFk ? 'bg-secondary/5' : ''} {isColActive
             ? 'bg-primary/20 ring-1 ring-primary/60 font-semibold shadow-xs'
             : ''}"
@@ -341,7 +343,7 @@
           <div class="flex items-center gap-3">
             <div class="w-4 flex justify-center">
               {#if isPk}
-                <Key class="w-3 h-3 text-amber-500 shadow-sm" />
+                <Key class="w-3 h-3 text-warning shadow-sm" />
               {:else if isFk}
                 <div
                   class="w-2 h-2 rounded-full border-2 border-secondary/50 group-hover/row:bg-secondary transition-colors"
@@ -354,7 +356,7 @@
             </div>
             <span
               class="text-[13px] font-medium tracking-tight transition-colors {isPk
-                ? 'text-amber-400'
+                ? 'text-warning'
                 : ''} {isFk ? 'text-secondary' : ''} {!isPk && !isFk
                 ? 'text-base-content/80'
                 : ''}"
@@ -362,9 +364,9 @@
               {col.name}
             </span>
             {#if (col as any).isAuthCore}
-              <span class="badge badge-ghost badge-xs text-[8px] opacity-60 font-mono py-0 px-1" title="Better Auth Core Field">core</span>
+              <span class="badge badge-ghost badge-xs text-[8px] opacity-60 font-mono" title="Better Auth Core Field">core</span>
             {:else if (col as any).isCustomField}
-              <span class="badge badge-primary/20 border-primary/40 text-primary badge-xs text-[8px] font-mono py-0 px-1" title="Custom App Field">custom</span>
+              <span class="badge badge-soft badge-primary badge-xs text-[8px] font-mono" title="Custom App Field">custom</span>
             {/if}
           </div>
 

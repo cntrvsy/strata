@@ -42,6 +42,17 @@
     onAction,
   }: ContextMenuProps = $props();
 
+  const clampedLeft = $derived(
+    typeof window !== "undefined"
+      ? Math.max(8, Math.min(x, window.innerWidth - 236))
+      : x,
+  );
+  const clampedTop = $derived(
+    typeof window !== "undefined"
+      ? Math.max(8, Math.min(y, window.innerHeight - 280))
+      : y,
+  );
+
   let menuElement = $state<HTMLDivElement | null>(null);
 
   function handleClickOutside(e: MouseEvent) {
@@ -68,10 +79,19 @@
   });
 </script>
 
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      onClose();
+    }
+  }}
+/>
+
 <div
   bind:this={menuElement}
-  style="top: {y}px; left: {x}px;"
-  class="fixed z-200 w-56 bg-base-100/95 border border-base-300/80 rounded-box shadow-2xl py-1 flex flex-col font-sans select-none animate-in fade-in zoom-in-95 duration-100 backdrop-blur-md"
+  style="top: {clampedTop}px; left: {clampedLeft}px;"
+  class="fixed z-200 w-56 bg-base-100/95 border border-base-300/80 rounded-box shadow-2xl py-1 flex flex-col font-sans select-none backdrop-blur-md"
 >
   {#if type === "node" && targetId}
     {#if nodeType === "identity"}

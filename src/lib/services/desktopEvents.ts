@@ -21,7 +21,12 @@ export function initDesktopEvents(): () => void {
     }
   };
 
-  // Explicit Ctrl+C / Ctrl+V fallback handler for input fields
+  let nativePasteFired = false;
+  const handlePaste = () => {
+    nativePasteFired = true;
+  };
+
+  // Explicit Ctrl+C / Ctrl+V fallback handler for input fields when Tauri webview suppresses native paste
   const handleKeyDown = async (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const activeEl = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
@@ -34,20 +39,24 @@ export function initDesktopEvents(): () => void {
 
     const key = e.key.toLowerCase();
     if (key === 'v' && !activeEl.readOnly && !activeEl.disabled) {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          const start = activeEl.selectionStart ?? activeEl.value.length;
-          const end = activeEl.selectionEnd ?? activeEl.value.length;
-          const val = activeEl.value;
-          activeEl.value = val.substring(0, start) + text + val.substring(end);
-          activeEl.selectionStart = activeEl.selectionEnd = start + text.length;
-          activeEl.dispatchEvent(new Event('input', { bubbles: true }));
-          activeEl.dispatchEvent(new Event('change', { bubbles: true }));
+      nativePasteFired = false;
+      setTimeout(async () => {
+        if (nativePasteFired) return;
+        try {
+          const text = await navigator.clipboard.readText();
+          if (text) {
+            const start = activeEl.selectionStart ?? activeEl.value.length;
+            const end = activeEl.selectionEnd ?? activeEl.value.length;
+            const val = activeEl.value;
+            activeEl.value = val.substring(0, start) + text + val.substring(end);
+            activeEl.selectionStart = activeEl.selectionEnd = start + text.length;
+            activeEl.dispatchEvent(new Event('input', { bubbles: true }));
+            activeEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        } catch {
+          // Ignore clipboard permission denial
         }
-      } catch {
-        // Fallback to browser native paste
-      }
+      }, 0);
     } else if (key === 'c') {
       const selection = activeEl.value.substring(
         activeEl.selectionStart ?? 0,
@@ -64,10 +73,12 @@ export function initDesktopEvents(): () => void {
   };
 
   document.addEventListener('contextmenu', handleContextMenu);
+  document.addEventListener('paste', handlePaste);
   document.addEventListener('keydown', handleKeyDown);
 
   return () => {
     document.removeEventListener('contextmenu', handleContextMenu);
+    document.removeEventListener('paste', handlePaste);
     document.removeEventListener('keydown', handleKeyDown);
   };
 }

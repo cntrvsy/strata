@@ -140,7 +140,7 @@ export const accountRelations = relations(account, ({ one }) => ({
     clerk: {
       name: "Clerk Webhook Mirror",
       badge: "1 D1 Mirror Table",
-      badgeClass: "border-purple-500/50 text-purple-400",
+      badgeClass: "badge-soft badge-accent",
       icon: Users,
       description: "Local Cloudflare D1 user table for fast joins and user profile queries synchronized via Clerk Webhooks (user.created, user.updated).",
       recommendedFile: "src/schema/clerk.ts",
@@ -166,7 +166,7 @@ export const clerkUsers = sqliteTable("clerkUsers", {
     workos: {
       name: "WorkOS Directory Sync & SSO",
       badge: "2 D1 Mirror Tables",
-      badgeClass: "border-emerald-500/50 text-emerald-400",
+      badgeClass: "badge-soft badge-success",
       icon: Building2,
       description: "Local Cloudflare D1 tables for enterprise organizations and Directory Sync (SCIM) users synchronized via WorkOS Webhooks.",
       recommendedFile: "src/schema/workos.ts",
@@ -1020,79 +1020,69 @@ export const users = sqliteTable("users", {});</pre>
     },
   ];
 
-  const aiPrompt = `You are an expert software architect specialized in Drizzle ORM and Cloudflare Workers (D1 SQLite, KV, Durable Objects, R2, and Modern Auth).
-We are using Strata, an interactive visual architecture canvas for Drizzle ORM + Cloudflare D1.
+  const aiPrompt = `You are an expert software architect specialized in Drizzle ORM and Cloudflare Workers (D1 SQLite, KV Namespaces, Durable Objects, R2 Buckets, and Cloud Identity).
+We are designing schemas for Strata, a visual architecture canvas and ERD studio for Drizzle + Cloudflare.
 
-You MUST follow these design & layout rules when writing or modifying Drizzle schema code for me:
+When generating or modifying schema code, you MUST follow these architectural rules:
 
-1. ARCHITECTURE ARCHETYPES:
+1. ARCHITECTURE ARCHETYPE & KEY NAMING:
    - Modular Barrel (schema/index.ts) [Recommended for Teams]:
-     - Partition domain tables into separate files (users.ts, posts.ts). Domain files MUST remain 100% pure Drizzle code with zero @strata comments.
-     - The root barrel file (schema/index.ts) aggregates domain files:
+     - Partition domain tables into individual modules (e.g., users.ts, posts.ts, relations.ts).
+     - Domain files MUST remain 100% pure Drizzle code with ZERO visual position metadata.
+     - The barrel root (schema/index.ts) re-exports domain modules and utilities:
        export * from "./users";
        export * from "./posts";
-     - Visual coordinates for ALL nodes (tables, KV, DO, R2, external IdPs) live EXCLUSIVELY in the root @strata-layout manifest in index.ts to eliminate Git merge conflicts:
+       export * from "./relations";
+     - ALL canvas visual coordinates and non-SQL bindings live EXCLUSIVELY in the consolidated root manifest comment in index.ts:
        /**
         * @strata-layout {
         *   "users": { "x": 100, "y": 150 },
-        *   "posts": { "x": 520, "y": 150 },
-        *   "SESSIONS_KV": { "x": 100, "y": 420 },
-        *   "__clerk_identity__": { "x": -250, "y": 150 }
+        *   "posts": { "x": 560, "y": 150 },
+        *   "__clerk_identity__": { "x": -300, "y": 150 },
+        *   "SESSIONS_KV": { "x": 100, "y": 620, "target": "kv", "relations": [{ "to": "users" }] },
+        *   "UserDO": { "x": 560, "y": 620, "target": "do", "path": "../do/UserDO.ts", "class": "UserDO", "methods": ["getProfile", "updateSession"] },
+        *   "ASSETS_BUCKET": { "x": 1020, "y": 150, "target": "r2", "public": true, "cors": true, "folders": { "avatars": "image/*" } }
         * }
         */
-     - Non-SQL storage bindings (KV, DO, R2) are configured in wrangler.jsonc; their visual coordinates, custom metadata (folders, schema, methods), and synthetic relations live purely in the @strata-layout manifest in index.ts.
-     - CRITICAL: NEVER declare dummy empty JavaScript constants (e.g. export const MY_KV = {};) or unused Drizzle imports in index.ts. In modular barrel mode, index.ts must contain ONLY the @strata-layout manifest comment and domain re-exports (export * from "./users";).
+     - CRITICAL KEY NAMING: Manifest keys for SQL tables MUST match the exact TypeScript export identifier (e.g. "users", "userAdditionalInfo"), NEVER the raw SQL snake_case table name ("user_additional_info"). Keys for KV, R2, and DO must match their wrangler.jsonc binding name.
+     - NO DUMMY CONSTANTS: Never declare empty placeholder constants in Drizzle files (e.g., export const MY_KV = {};). Non-SQL resources live in wrangler.jsonc; only their layout and synthetic relations are declared in @strata-layout.
 
    - Single-File Monolith (schema.ts):
-     - Place entity JSDoc metadata directly above declarations:
+     - Place entity metadata directly above declarations:
        /** @strata { "target": "d1", "x": 100, "y": 200 } */
        export const users = sqliteTable("users", { ... });
 
-2. DATATYPES & DIALECTS (Cloudflare D1 / SQLite):
-   - Always import table builders cleanly: import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
-   - SQLite does not have a native Date type. Always map dates using:
-     integer("created_at", { mode: "timestamp" }) or integer("created_at", { mode: "timestamp_ms" })
-   - Booleans must map to: integer("is_active", { mode: "boolean" })
+2. MANIFEST JSON FORMAT & SUPPORTED RESOURCE PROPERTIES:
+   - Manifest comments MUST contain strict valid JSON (double quotes for keys/strings, no trailing commas, no JS comments).
+   - Supported properties per resource type:
+     - D1 SQL tables: "x", "y", "relations" (synthetic links)
+     - KV Namespaces ("target": "kv"): "x", "y", "relations", "schema" ({ "keyName": "type" })
+     - Durable Objects ("target": "do"): "x", "y", "path" (relative class file), "class", "methods" (string[] of public RPC methods), "relations"
+     - R2 Buckets ("target": "r2"): "x", "y", "public" (boolean), "cors" (boolean), "folders" ({ "folderName": "mime/type" }), "relations"
+     - External Identity Boundaries: "__clerk_identity__", "__workos_identity__" with "x", "y"
 
-3. MODERN AUTH & IDENTITY BOUNDARIES:
-   - D1-Resident (Better Auth): Standard table cluster (user, session, account, verification). Custom fields (e.g. stripeCustomerId, role) live on the user table.
-   - Cloud IdP Boundaries (Clerk / WorkOS): When using external IdPs, name foreign key columns clerkUserId or workosOrgId:
-     clerkUserId: text("clerk_user_id").notNull()
-     workosOrgId: text("workos_org_id")
-     Strata automatically spawns visual Identity Boundary Nodes on the canvas with animated edge connections.
-   - Webhook Mirror Tables: For local querying and joins with external users, scaffold a local mirror table (e.g. clerkUsers or workosUsers).
+3. CANVAS LAYOUT SPACING HEURISTICS:
+   - Space nodes with >=420px horizontal gap and >=350-450px vertical gap (scaling with column count) to prevent node card overlap on first render.
+   - Group related auth tables together and place external storage targets (KV/DO/R2) adjacent to the primary D1 tables they link to.
 
-4. DRIZZLE RELATIONS & CROSS-MODULE DEPENDENCIES:
-   - Cross-Module Foreign Keys: When referencing tables in other files, explicitly import the parent table:
-     import { users } from "./users";
-     and add: .references(() => users.id, { onDelete: 'cascade' })
-   - Logical Relations: Use Drizzle's relations() query builder API, either in domain files or a dedicated relations.ts:
-     export const usersRelations = relations(users, ({ many }) => ({ posts: many(posts) }));
+4. BROWNFIELD SAFETY & SQL DIALECT (Cloudflare D1 / SQLite):
+   - Brownfield Safety: When modifying an existing schema, preserve existing SQL column names and types unless explicitly requested to migrate them.
+   - SQLite dates: For new tables, use integer("created_at", { mode: "timestamp" }) or integer("created_at", { mode: "timestamp_ms" }).
+   - SQLite booleans: Map to integer("is_active", { mode: "boolean" }).
+   - Index syntax: Use modern Drizzle array syntax: (table) => [index("idx_name").on(table.column)], NOT deprecated object returns.
 
-5. CLOUDFLARE STORAGE TARGETS & WRANGLER BINDINGS (KV, DO, R2):
-   - External Cloudflare bindings (KV, Durable Objects, R2) are configured in wrangler.jsonc, NEVER as dummy empty JavaScript constants (export const MY_KV = {};) in the Drizzle schema.
-   - Keep domain files (users.ts, posts.ts) 100% pure Drizzle SQL tables.
-   - In the root @strata-layout manifest, non-SQL entities, their coordinates, configurations, and synthetic relations are visually mapped alongside D1 tables:
-     /**
-      * @strata-layout {
-      *   "users": { "x": 100, "y": 120 },
-      *   "SESSIONS_KV": { "x": 100, "y": 480, "relations": [{ "to": "users" }] },
-      *   "GAMES_BUCKET": { "x": 560, "y": 120, "folders": { "builds": "application/zip" }, "relations": [{ "to": "gameBuilds" }] },
-      *   "UserDO": { "x": 560, "y": 480, "path": "../../../../apps/api/src/do/UserDO.ts", "class": "UserDO" }
-      * }
-      */
+5. DRIZZLE RELATIONS & CIRCULAR IMPORTS:
+   - Cross-Module Foreign Keys: Explicitly import parent tables: import { users } from "./users"; and attach .references(() => users.id, { onDelete: 'cascade' }).
+   - To avoid circular imports between domain files, place bidirectional relations() in a dedicated relations.ts module re-exported by index.ts.
 
-6. SYNTHETIC CROSS-STORAGE LINKS:
-   - To link worker bindings (KV, DO, R2) to D1 tables without touching domain files, declare synthetic links directly in the root @strata-layout manifest: "relations": [{ "to": "users" }].
-
-7. EXTERNAL IDE PAIRING & ZERO-JITTER WORKFLOW:
-   - Strata pairs side-by-side with your primary editor (VS Code, Cursor). Changes saved to disk update the canvas in real-time.
-   - Generate standard, clean Drizzle TypeScript files without proprietary runtime sidecars or config files.
+6. AUTH & IDENTITY BOUNDARIES:
+   - Better Auth clusters (user, session, account, verification) are recognized automatically.
+   - Cloud IdPs (Clerk / WorkOS): When tables reference clerkUserId: text("clerk_user_id") or workosOrgId: text("workos_org_id"), Strata renders visual Identity Boundary Nodes with animated connection lines.
 
 TASK / DIRECTIVE:
-[State your exact schema request here: e.g. "Create a modular schema for a collaborative workspace with teams, members, and audit logs" or "Add an R2 bucket and link it to users"]
+[State your exact schema request here]
 
-Generate only valid, production-ready TypeScript code inside standard markdown codeblocks without conversational fluff.`;
+Generate only valid, production-ready TypeScript code without conversational preamble.`;
 
   async function copyPrompt() {
     const ok = await PlatformService.writeClipboard(aiPrompt);
@@ -1142,15 +1132,19 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
 <svelte:window
   onkeydown={(e) => {
     if (e.key === "Escape" && show) {
+      e.stopPropagation();
       show = false;
     }
   }}
 />
 
 {#if show}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="fixed inset-0 z-50 flex items-center justify-center bg-neutral/60 backdrop-blur-md p-6"
     transition:fade={{ duration: 150 }}
+    onclick={(e) => e.target === e.currentTarget && (show = false)}
   >
     <div
       class="bg-base-100 rounded-box w-full max-w-4xl h-[85vh] flex flex-col shadow-2xl border border-base-300 overflow-hidden"
@@ -1182,7 +1176,11 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
         <div class="flex items-center gap-2">
           <button
             class="btn btn-secondary btn-xs rounded-field font-bold gap-1.5 px-3 shadow-xs"
-            onclick={() => (activeTab = "starter-templates")}
+            onclick={() => {
+              activeTab = "starter-templates";
+              schemaState.activeHelpTab = "starter-templates";
+              searchQuery = "";
+            }}
           >
             <Sparkles class="w-3.5 h-3.5" />
             <span>Interactive Demos</span>
@@ -1200,25 +1198,26 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
       <div
         class="px-8 py-3 bg-base-200/40 border-b border-base-300/60 flex items-center gap-4"
       >
-        <div class="relative grow">
-          <Search
-            class="absolute left-3 top-2.5 w-4 h-4 text-base-content/35"
-          />
+        <label
+          class="input input-sm w-full rounded-xl bg-base-100 border-base-300/65 focus-within:input-primary transition-all"
+        >
+          <Search class="w-4 h-4 text-base-content/35 shrink-0" />
           <input
             type="text"
             placeholder="Search help topics, error messages, locks, expirations..."
-            class="input input-sm input-bordered w-full pl-9 rounded-xl text-xs bg-base-100 focus:input-primary transition-all border-base-300/65"
+            class="grow text-xs"
             bind:value={searchQuery}
           />
           {#if searchQuery}
             <button
-              class="absolute right-2.5 top-2 text-[10px] uppercase font-bold text-primary hover:text-primary-focus transition-colors"
+              type="button"
+              class="btn btn-ghost btn-xs text-[10px] uppercase font-bold text-primary"
               onclick={() => (searchQuery = "")}
             >
               clear
             </button>
           {/if}
-        </div>
+        </label>
       </div>
 
       <!-- Main Layout -->
@@ -1231,26 +1230,27 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
             class="text-[9px] font-black uppercase tracking-widest opacity-40 px-3 block mb-2"
             >Categories</span
           >
-          <ul class="space-y-1">
+          <ul class="menu menu-sm w-full p-0 gap-1">
             {#each categories as cat}
               <li>
                 <button
-                  class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-xs font-semibold group {activeTab ===
+                  type="button"
+                  class="justify-between px-3 py-2.5 rounded-xl font-semibold group {activeTab ===
                     cat.id && !searchQuery
-                    ? 'bg-primary text-primary-content shadow-lg shadow-primary/10'
-                    : 'text-base-content/75 hover:bg-base-200'}"
+                    ? 'menu-active bg-primary text-primary-content shadow-lg shadow-primary/10'
+                    : 'text-base-content/75'}"
                   onclick={() => {
                     activeTab = cat.id;
                     schemaState.activeHelpTab = cat.id;
                     searchQuery = ""; // clear search when navigating tabs
                   }}
                 >
-                  <div class="flex items-center gap-2.5">
+                  <span class="flex items-center gap-2.5">
                     <cat.icon
                       class="w-4 h-4 opacity-75 group-hover:scale-105 transition-transform"
                     />
                     <span>{cat.label}</span>
-                  </div>
+                  </span>
                   <span
                     class="badge badge-xs text-[9px] font-bold border-none {activeTab ===
                       cat.id && !searchQuery
@@ -1267,7 +1267,7 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
 
         <!-- Help Documentation Content Area -->
         <div class="w-2/3 p-8 overflow-y-auto flex flex-col gap-5 bg-base-100">
-          {#if activeTab === "starter-templates"}
+          {#if activeTab === "starter-templates" && !searchQuery}
             <!-- Interactive Starter Templates View -->
             <div class="flex flex-col gap-4 font-sans text-xs">
               <div
@@ -1301,12 +1301,12 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                     <div class="flex items-center justify-between">
                       <div class="flex items-center gap-2">
                         <span
-                          class="font-bold text-sm text-base-content group-hover:text-secondary transitdion-colors"
+                          class="font-bold text-sm text-base-content group-hover:text-secondary transition-colors"
                         >
                           {tpl.name}
                         </span>
                         <span
-                          class="badge badge-sm badge-outline font-mono text-[10px] opacity-75 p-3"
+                          class="badge badge-sm badge-outline font-mono text-[10px] opacity-75"
                         >
                           {tpl.badge}
                         </span>
@@ -1328,7 +1328,7 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                 {/each}
               </div>
             </div>
-          {:else if activeTab === "jsdoc-builder"}
+          {:else if activeTab === "jsdoc-builder" && !searchQuery}
             <!-- Interactive JSDoc / Layout Manifest Studio -->
             <div class="flex flex-col gap-4 font-sans text-xs">
               <!-- Header & Pattern Tabs -->
@@ -1417,7 +1417,7 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                       type="text"
                       bind:value={barrelEntities}
                       placeholder="e.g. users, posts, comments, categories"
-                      class="input input-sm input-bordered w-full font-mono text-xs bg-base-100 rounded-xl"
+                      class="input input-sm w-full font-mono text-xs bg-base-100 rounded-xl"
                     />
                     {#if barrelError}
                       <p class="label text-[10px] text-error font-medium">{barrelError}</p>
@@ -1435,7 +1435,7 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                       type="text"
                       bind:value={barrelWorkerBindings}
                       placeholder="e.g. GAMES_BUCKET:r2 -> posts, SESSIONS_KV:kv -> users"
-                      class="input input-sm input-bordered w-full font-mono text-xs bg-base-100 rounded-xl"
+                      class="input input-sm w-full font-mono text-xs bg-base-100 rounded-xl"
                     />
                     <p class="label text-[10px] text-base-content/50">Declared as <code>BINDING:type -> targetTable</code> without dummy constants in Drizzle files.</p>
                   </fieldset>
@@ -1477,19 +1477,19 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                         <fieldset class="fieldset p-0">
                           <legend class="fieldset-legend text-[9.5px] uppercase font-bold text-base-content/60 pt-0 pb-1">Columns</legend>
-                          <input type="number" bind:value={barrelColumns} min="1" max="6" class="input input-xs input-bordered w-full font-mono rounded-lg" />
+                          <input type="number" bind:value={barrelColumns} min="1" max="6" class="input input-xs w-full font-mono rounded-lg" />
                         </fieldset>
                         <fieldset class="fieldset p-0">
                           <legend class="fieldset-legend text-[9.5px] uppercase font-bold text-base-content/60 pt-0 pb-1">Col Gap (px)</legend>
-                          <input type="number" bind:value={barrelSpacingX} step="20" class="input input-xs input-bordered w-full font-mono rounded-lg" />
+                          <input type="number" bind:value={barrelSpacingX} step="20" class="input input-xs w-full font-mono rounded-lg" />
                         </fieldset>
                         <fieldset class="fieldset p-0">
                           <legend class="fieldset-legend text-[9.5px] uppercase font-bold text-base-content/60 pt-0 pb-1">Row Gap (px)</legend>
-                          <input type="number" bind:value={barrelSpacingY} step="20" class="input input-xs input-bordered w-full font-mono rounded-lg" />
+                          <input type="number" bind:value={barrelSpacingY} step="20" class="input input-xs w-full font-mono rounded-lg" />
                         </fieldset>
                         <fieldset class="fieldset p-0">
                           <legend class="fieldset-legend text-[9.5px] uppercase font-bold text-base-content/60 pt-0 pb-1">Start X (px)</legend>
-                          <input type="number" bind:value={barrelStartX} step="20" class="input input-xs input-bordered w-full font-mono rounded-lg" />
+                          <input type="number" bind:value={barrelStartX} step="20" class="input input-xs w-full font-mono rounded-lg" />
                         </fieldset>
                       </div>
                     </div>
@@ -1515,7 +1515,7 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <fieldset class="fieldset p-0">
                       <legend class="fieldset-legend text-[10px] uppercase font-bold text-base-content/70 pt-0 pb-1">Storage Target</legend>
-                      <select bind:value={builderTarget} class="select select-sm select-bordered w-full font-medium text-xs rounded-xl bg-base-100">
+                      <select bind:value={builderTarget} class="select select-sm w-full font-medium text-xs rounded-xl bg-base-100">
                         <option value="d1">D1 (SQLite Table)</option>
                         <option value="do">DO (Durable Object)</option>
                         <option value="kv">KV (Key-Value Store)</option>
@@ -1524,11 +1524,11 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                     </fieldset>
                     <fieldset class="fieldset p-0">
                       <legend class="fieldset-legend text-[10px] uppercase font-bold text-base-content/70 pt-0 pb-1">Position X (px)</legend>
-                      <input type="number" bind:value={builderX} class="input input-sm input-bordered w-full font-mono text-xs rounded-xl bg-base-100" />
+                      <input type="number" bind:value={builderX} class="input input-sm w-full font-mono text-xs rounded-xl bg-base-100" />
                     </fieldset>
                     <fieldset class="fieldset p-0">
                       <legend class="fieldset-legend text-[10px] uppercase font-bold text-base-content/70 pt-0 pb-1">Position Y (px)</legend>
-                      <input type="number" bind:value={builderY} class="input input-sm input-bordered w-full font-mono text-xs rounded-xl bg-base-100" />
+                      <input type="number" bind:value={builderY} class="input input-sm w-full font-mono text-xs rounded-xl bg-base-100" />
                     </fieldset>
                   </div>
 
@@ -1540,7 +1540,7 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                         type="text"
                         bind:value={builderD1Relations}
                         placeholder="e.g. USERS_KV, IMAGES_R2"
-                        class="input input-sm input-bordered w-full font-mono text-xs bg-base-100 rounded-xl"
+                        class="input input-sm w-full font-mono text-xs bg-base-100 rounded-xl"
                       />
                       {#if relationsError}
                         <p class="label text-[10px] text-error font-medium">{relationsError}</p>
@@ -1552,22 +1552,22 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-base-300/40 pt-2">
                       <fieldset class="fieldset p-0">
                         <legend class="fieldset-legend text-[10px] uppercase font-bold text-base-content/70 pt-0 pb-1">DO Class File Path</legend>
-                        <input type="text" bind:value={builderDOPath} placeholder="./src/do/UserDO.ts" class="input input-sm input-bordered w-full font-mono text-xs bg-base-100 rounded-xl" />
+                        <input type="text" bind:value={builderDOPath} placeholder="./src/do/UserDO.ts" class="input input-sm w-full font-mono text-xs bg-base-100 rounded-xl" />
                       </fieldset>
                       <fieldset class="fieldset p-0">
                         <legend class="fieldset-legend text-[10px] uppercase font-bold text-base-content/70 pt-0 pb-1">DO Class Name</legend>
-                        <input type="text" bind:value={builderDOClass} placeholder="UserDO" class="input input-sm input-bordered w-full font-mono text-xs bg-base-100 rounded-xl" />
+                        <input type="text" bind:value={builderDOClass} placeholder="UserDO" class="input input-sm w-full font-mono text-xs bg-base-100 rounded-xl" />
                       </fieldset>
                     </div>
                     <fieldset class="fieldset p-0">
                       <legend class="fieldset-legend text-[10px] uppercase font-bold text-base-content/70 pt-0 pb-1">Public RPC Methods</legend>
-                      <input type="text" bind:value={builderDOMethods} placeholder="e.g. login, logout, getProfile" class="input input-sm input-bordered w-full font-mono text-xs bg-base-100 rounded-xl" />
+                      <input type="text" bind:value={builderDOMethods} placeholder="e.g. login, logout, getProfile" class="input input-sm w-full font-mono text-xs bg-base-100 rounded-xl" />
                       <p class="label text-[10px] text-base-content/50">Extracted or declared public method names.</p>
                     </fieldset>
                   {:else if builderTarget === "kv"}
                     <fieldset class="fieldset p-0 border-t border-base-300/40 pt-2">
                       <legend class="fieldset-legend text-[10px] uppercase font-bold text-base-content/70 pt-0 pb-1">Key-Value Mappings</legend>
-                      <input type="text" bind:value={builderKVMappings} placeholder="e.g. sessionToken:string, attempts:number" class="input input-sm input-bordered w-full font-mono text-xs bg-base-100 rounded-xl" />
+                      <input type="text" bind:value={builderKVMappings} placeholder="e.g. sessionToken:string, attempts:number" class="input input-sm w-full font-mono text-xs bg-base-100 rounded-xl" />
                       {#if kvError}
                         <p class="label text-[10px] text-error font-medium">{kvError}</p>
                       {:else}
@@ -1587,7 +1587,7 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                     </div>
                     <fieldset class="fieldset p-0">
                       <legend class="fieldset-legend text-[10px] uppercase font-bold text-base-content/70 pt-0 pb-1">Folder Structure Mappings</legend>
-                      <input type="text" bind:value={builderR2Folders} placeholder="e.g. avatars:image/*, files:application/pdf" class="input input-sm input-bordered w-full font-mono text-xs bg-base-100 rounded-xl" />
+                      <input type="text" bind:value={builderR2Folders} placeholder="e.g. avatars:image/*, files:application/pdf" class="input input-sm w-full font-mono text-xs bg-base-100 rounded-xl" />
                       {#if r2Error}
                         <p class="label text-[10px] text-error font-medium">{r2Error}</p>
                       {:else}
@@ -1644,12 +1644,13 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
 
               <!-- Why Copy-Paste Explainer Banner -->
               <div
-                class="p-3.5 bg-secondary/10 border border-secondary/25 rounded-2xl flex items-start gap-3"
+                role="alert"
+                class="alert alert-soft alert-secondary rounded-2xl flex items-start gap-3 text-left"
               >
-                <Info class="w-4 h-4 text-secondary shrink-0 mt-0.5" />
+                <Info class="w-4 h-4 shrink-0 mt-0.5" />
                 <div class="flex flex-col gap-1 text-[11px] leading-relaxed">
-                  <span class="font-bold text-secondary text-xs">
-                    Non-Destructive & Zero Scope Creep
+                  <span class="font-bold text-xs">
+                    Non-Destructive &amp; Zero Scope Creep
                   </span>
                   <p class="text-base-content/80">
                     Strata never guesses your folder structure or secretly pollutes your modular barrel files. Copy the production-ready Drizzle D1 schema, paste it into your preferred file in VS Code or Cursor, and save. Strata's native file watcher will instantly visualize the entities on the canvas!
@@ -1671,7 +1672,7 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                       <Shield class="w-4 h-4 text-secondary" />
                       <span>Better Auth</span>
                     </div>
-                    <span class="badge badge-xs badge-secondary font-mono text-[9px]">4 Tables</span>
+                    <span class="badge badge-xs badge-soft badge-secondary font-mono text-[9px]">4 Tables</span>
                   </div>
                   <span class="text-[10px] opacity-70">D1-Resident Auth Cluster</span>
                 </button>
@@ -1679,16 +1680,16 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                 <button
                   type="button"
                   class="p-3 rounded-xl border text-left flex flex-col gap-1.5 transition-all {activeAuthProvider === 'clerk'
-                    ? 'border-purple-500 bg-purple-500/10 shadow-xs'
+                    ? 'border-accent bg-accent/10 shadow-xs'
                     : 'border-base-300/80 bg-base-200/40 hover:bg-base-200 text-base-content/70 hover:text-base-content'}"
                   onclick={() => (activeAuthProvider = "clerk")}
                 >
                   <div class="flex items-center justify-between">
                     <div class="flex items-center gap-1.5 font-bold text-xs">
-                      <Users class="w-4 h-4 text-purple-400" />
+                      <Users class="w-4 h-4 text-accent" />
                       <span>Clerk Mirror</span>
                     </div>
-                    <span class="badge badge-xs border-purple-500/50 text-purple-400 font-mono text-[9px]">1 Table</span>
+                    <span class="badge badge-xs badge-soft badge-accent font-mono text-[9px]">1 Table</span>
                   </div>
                   <span class="text-[10px] opacity-70">Webhook User Sync</span>
                 </button>
@@ -1696,18 +1697,18 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                 <button
                   type="button"
                   class="p-3 rounded-xl border text-left flex flex-col gap-1.5 transition-all {activeAuthProvider === 'workos'
-                    ? 'border-emerald-500 bg-emerald-500/10 shadow-xs'
+                    ? 'border-success bg-success/10 shadow-xs'
                     : 'border-base-300/80 bg-base-200/40 hover:bg-base-200 text-base-content/70 hover:text-base-content'}"
                   onclick={() => (activeAuthProvider = "workos")}
                 >
                   <div class="flex items-center justify-between">
                     <div class="flex items-center gap-1.5 font-bold text-xs">
-                      <Building2 class="w-4 h-4 text-emerald-400" />
+                      <Building2 class="w-4 h-4 text-success" />
                       <span>WorkOS SSO</span>
                     </div>
-                    <span class="badge badge-xs border-emerald-500/50 text-emerald-400 font-mono text-[9px]">2 Tables</span>
+                    <span class="badge badge-xs badge-soft badge-success font-mono text-[9px]">2 Tables</span>
                   </div>
-                  <span class="text-[10px] opacity-70">Enterprise SCIM & SSO</span>
+                  <span class="text-[10px] opacity-70">Enterprise SCIM &amp; SSO</span>
                 </button>
               </div>
 
@@ -1718,15 +1719,14 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                     <span class="font-bold text-sm text-base-content">{currentBp.name}</span>
                     <span class="text-[11px] text-base-content/70">{currentBp.description}</span>
                   </div>
-                  <a
-                    href={currentBp.docsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="btn btn-ghost btn-xs text-primary gap-1 font-semibold text-[10.5px]"
+                  <button
+                    type="button"
+                    onclick={() => PlatformService.openExternal(currentBp.docsUrl)}
+                    class="btn btn-ghost btn-xs text-primary gap-1 font-semibold text-[10.5px] shrink-0"
                   >
                     <span>Docs</span>
                     <ExternalLink class="w-3 h-3" />
-                  </a>
+                  </button>
                 </div>
 
                 <!-- Setup Archetype Selection -->
@@ -1837,6 +1837,122 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
                     </div>
                   </div>
                 {/each}
+              </div>
+            </div>
+          {:else if activeTab === "about" && !searchQuery}
+            <!-- About & AI Disclosure Tab View -->
+            <div class="flex flex-col gap-5 font-sans text-xs">
+              <!-- Header / Branding -->
+              <div class="flex items-center justify-between border-b border-base-300 pb-3">
+                <div class="flex items-center gap-3">
+                  <div class="p-2.5 bg-primary/10 rounded-xl text-primary border border-primary/20">
+                    <FileCode class="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h3 class="font-black text-base uppercase tracking-wider text-base-content">
+                        Strata Studio
+                      </h3>
+                      <span class="badge badge-sm badge-primary font-mono text-[10px]">
+                        v{APP_VERSION}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-base-content/60 mt-0.5">
+                      Visual Architecture Canvas &amp; ERD Studio for Drizzle ORM + Cloudflare Ecosystem
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Authorship & Studio Credit -->
+              <div class="bg-base-200/50 p-4 rounded-2xl border border-base-300/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                  <div class="p-2 bg-error/10 text-error rounded-lg">
+                    <Heart class="w-4 h-4 fill-error/20" />
+                  </div>
+                  <div>
+                    <span class="text-[10px] uppercase font-bold tracking-wider text-base-content/50 block">Crafted By</span>
+                    <span class="font-bold text-sm text-base-content">FR Studios</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost border border-base-300/80 rounded-xl font-bold gap-1.5 text-xs hover:border-primary/50 transition-colors"
+                  onclick={() => PlatformService.openExternal("https://frstudios.co.ke")}
+                >
+                  <span>Visit frstudios.co.ke</span>
+                  <ExternalLink class="w-3.5 h-3.5 opacity-70" />
+                </button>
+              </div>
+
+              <!-- 0rwx AI Disclosure Section -->
+              <div class="bg-base-200/50 p-5 rounded-2xl border border-base-300/80 flex flex-col gap-4">
+                <div class="flex items-center justify-between border-b border-base-300/60 pb-3">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 flex items-center justify-center p-1 rounded-lg bg-base-100 border border-base-300 shadow-xs">
+                      <img src="/AI-W-light.svg" alt="0rwx AI:W" class="w-5 h-5 text-base-content" />
+                    </div>
+                    <div>
+                      <h4 class="font-bold text-sm text-base-content flex items-center gap-2">
+                        <span>0rwx AI Disclosure</span>
+                        <span class="badge badge-sm badge-neutral font-mono text-[9px] uppercase tracking-wider">
+                          AI:W • Assisted / Human Reviewed
+                        </span>
+                      </h4>
+                      <span class="text-[10px] text-base-content/50 font-mono">
+                        Standardized AI transparency notation (https://0rwx.com)
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-ghost rounded-lg font-bold gap-1 text-[11px]"
+                    onclick={() => PlatformService.openExternal("https://0rwx.com/")}
+                  >
+                    <span>Framework Spec</span>
+                    <ExternalLink class="w-3 h-3 opacity-60" />
+                  </button>
+                </div>
+
+                <p class="text-[11.5px] text-base-content/80 leading-relaxed">
+                  Strata was engineered using the <strong>0rwx transparency framework</strong> at level <strong>AI:W (Assisted / Human Reviewed)</strong>. Architectural co-design, implementation prototyping, and continuous refinement were conducted through collaborative pair programming with <strong>Google Antigravity</strong> and <strong>Gemini</strong> models.
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                  <div class="p-3 bg-base-100/70 rounded-xl border border-base-300/60 flex flex-col gap-1.5">
+                    <span class="font-bold text-base-content flex items-center gap-1.5 text-[10.5px] uppercase tracking-wider">
+                      <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                      AI Contributions (Pair Programming)
+                    </span>
+                    <ul class="space-y-1 text-base-content/70 pl-2">
+                      <li>• AST transformation scaffolds with ts-morph</li>
+                      <li>• Svelte 5 rune migration &amp; reactive state binding</li>
+                      <li>• Interactive documentation &amp; starter blueprint synthesis</li>
+                    </ul>
+                  </div>
+
+                  <div class="p-3 bg-base-100/70 rounded-xl border border-base-300/60 flex flex-col gap-1.5">
+                    <span class="font-bold text-base-content flex items-center gap-1.5 text-[10.5px] uppercase tracking-wider">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+                      Human Oversight &amp; Engineering
+                    </span>
+                    <ul class="space-y-1 text-base-content/70 pl-2">
+                      <li>• System architecture &amp; zero Git-conflict layout design</li>
+                      <li>• Tauri 2.0 Rust backend safety &amp; IPC permissions</li>
+                      <li>• Complete test suite verification (230 Vitest tests)</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Technical Foundations & Guardrails -->
+              <div class="bg-base-200/30 p-4 rounded-2xl border border-base-300/60 flex flex-col gap-2.5">
+                <h4 class="font-bold text-[10px] uppercase tracking-wider text-base-content/60">
+                  Architectural Guardrails &amp; Zero Lock-In
+                </h4>
+                <p class="text-[11px] text-base-content/70 leading-relaxed">
+                  Strata enforces a strict <strong>Single Source of Truth</strong> model: visual positions reside in the Git-clean <code>@strata-layout</code> manifest in your schema barrel, with zero proprietary sidecar JSON files or runtime dependencies. Your code remains 100% pure Drizzle TypeScript.
+                </p>
               </div>
             </div>
           {:else}
@@ -1951,127 +2067,9 @@ Generate only valid, production-ready TypeScript code inside standard markdown c
               </div>
             {/if}
 
-            {#if activeTab === "about"}
-              <!-- About & AI Disclosure Tab View -->
-              <div class="flex flex-col gap-5 font-sans text-xs">
-                <!-- Header / Branding -->
-                <div class="flex items-center justify-between border-b border-base-300 pb-3">
-                  <div class="flex items-center gap-3">
-                    <div class="p-2.5 bg-primary/10 rounded-xl text-primary border border-primary/20">
-                      <FileCode class="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <h3 class="font-black text-base uppercase tracking-wider text-base-content">
-                          Strata Studio
-                        </h3>
-                        <span class="badge badge-sm badge-primary font-mono text-[10px]">
-                          v{APP_VERSION}
-                        </span>
-                      </div>
-                      <p class="text-[11px] text-base-content/60 mt-0.5">
-                        Visual Architecture Canvas & ERD Studio for Drizzle ORM + Cloudflare Ecosystem
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Authorship & Studio Credit -->
-                <div class="bg-base-200/50 p-4 rounded-2xl border border-base-300/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="flex items-center gap-2.5">
-                    <div class="p-2 bg-error/10 text-error rounded-lg">
-                      <Heart class="w-4 h-4 fill-error/20" />
-                    </div>
-                    <div>
-                      <span class="text-[10px] uppercase font-bold tracking-wider text-base-content/50 block">Crafted By</span>
-                      <span class="font-bold text-sm text-base-content">FR Studios</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-ghost border border-base-300/80 rounded-xl font-bold gap-1.5 text-xs hover:border-primary/50 transition-colors"
-                    onclick={() => PlatformService.openExternal("https://frstudios.co.ke")}
-                  >
-                    <span>Visit frstudios.co.ke</span>
-                    <ExternalLink class="w-3.5 h-3.5 opacity-70" />
-                  </button>
-                </div>
-
-                <!-- 0rwx AI Disclosure Section -->
-                <div class="bg-base-200/50 p-5 rounded-2xl border border-base-300/80 flex flex-col gap-4">
-                  <div class="flex items-center justify-between border-b border-base-300/60 pb-3">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-7 h-7 flex items-center justify-center p-1 rounded-lg bg-base-100 border border-base-300 shadow-xs">
-                        <img src="/AI-W-light.svg" alt="0rwx AI:W" class="w-5 h-5 text-base-content" />
-                      </div>
-                      <div>
-                        <h4 class="font-bold text-sm text-base-content flex items-center gap-2">
-                          <span>0rwx AI Disclosure</span>
-                          <span class="badge badge-sm badge-neutral font-mono text-[9px] uppercase tracking-wider">
-                            AI:W • Assisted / Human Reviewed
-                          </span>
-                        </h4>
-                        <span class="text-[10px] text-base-content/50 font-mono">
-                          Standardized AI transparency notation (https://0rwx.com)
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="btn btn-xs btn-ghost rounded-lg font-bold gap-1 text-[11px]"
-                      onclick={() => PlatformService.openExternal("https://0rwx.com/")}
-                    >
-                      <span>Framework Spec</span>
-                      <ExternalLink class="w-3 h-3 opacity-60" />
-                    </button>
-                  </div>
-
-                  <p class="text-[11.5px] text-base-content/80 leading-relaxed">
-                    Strata was engineered using the <strong>0rwx transparency framework</strong> at level <strong>AI:W (Assisted / Human Reviewed)</strong>. Architectural co-design, implementation prototyping, and continuous refinement were conducted through collaborative pair programming with <strong>Google Antigravity</strong> and <strong>Gemini</strong> models.
-                  </p>
-
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
-                    <div class="p-3 bg-base-100/70 rounded-xl border border-base-300/60 flex flex-col gap-1.5">
-                      <span class="font-bold text-base-content flex items-center gap-1.5 text-[10.5px] uppercase tracking-wider">
-                        <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
-                        AI Contributions (Pair Programming)
-                      </span>
-                      <ul class="space-y-1 text-base-content/70 pl-2">
-                        <li>• AST transformation scaffolds with ts-morph</li>
-                        <li>• Svelte 5 rune migration & reactive state binding</li>
-                        <li>• Interactive documentation & starter blueprint synthesis</li>
-                      </ul>
-                    </div>
-
-                    <div class="p-3 bg-base-100/70 rounded-xl border border-base-300/60 flex flex-col gap-1.5">
-                      <span class="font-bold text-base-content flex items-center gap-1.5 text-[10.5px] uppercase tracking-wider">
-                        <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
-                        Human Oversight & Engineering
-                      </span>
-                      <ul class="space-y-1 text-base-content/70 pl-2">
-                        <li>• System architecture & zero Git-conflict layout design</li>
-                        <li>• Tauri 2.0 Rust backend safety & IPC permissions</li>
-                        <li>• Complete test suite verification (230 Vitest tests)</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Technical Foundations & Guardrails -->
-                <div class="bg-base-200/30 p-4 rounded-2xl border border-base-300/60 flex flex-col gap-2.5">
-                  <h4 class="font-bold text-[10px] uppercase tracking-wider text-base-content/60">
-                    Architectural Guardrails & Zero Lock-In
-                  </h4>
-                  <p class="text-[11px] text-base-content/70 leading-relaxed">
-                    Strata enforces a strict <strong>Single Source of Truth</strong> model: visual positions reside in the Git-clean <code>@strata-layout</code> manifest in your schema barrel, with zero proprietary sidecar JSON files or runtime dependencies. Your code remains 100% pure Drizzle TypeScript.
-                  </p>
-                </div>
-              </div>
-            {/if}
-
             {#if filteredTopics.length === 0}
               <div
-                class="flex flex-col items-center justify-center gap-3 py-16 text-center animate-in fade-in duration-300"
+                class="flex flex-col items-center justify-center gap-3 py-16 text-center"
               >
                 <div class="p-4 bg-base-200 rounded-full text-base-content/40">
                   <Search class="w-8 h-8" />

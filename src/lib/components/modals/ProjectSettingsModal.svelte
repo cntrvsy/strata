@@ -26,6 +26,13 @@
   import { PlatformService } from "#lib/services/platform";
 
   let wranglerPath = $state(schemaState.wranglerPath || "");
+  let validationNonce = $state(0);
+
+  $effect(() => {
+    if (schemaState.showProjectSettingsModal) {
+      wranglerPath = schemaState.wranglerPath || "";
+    }
+  });
   let preferredEditor = $state(
     (typeof localStorage !== "undefined" && localStorage.getItem("strata_preferred_editor")) || "auto"
   );
@@ -167,6 +174,8 @@
   }
 
   $effect(() => {
+    void validationNonce;
+    if (!schemaState.showProjectSettingsModal) return;
     const pathToCheck = wranglerPath.trim();
     if (!pathToCheck || !schemaState.filePath) {
       validationStatus = "idle";
@@ -225,10 +234,12 @@
       return;
     }
 
-    const dir = schemaState.filePath.substring(
-      0,
-      schemaState.filePath.lastIndexOf("/"),
-    );
+    const normalizedSchemaPath = schemaState.filePath.replace(/\\/g, "/");
+    const lastSlash = normalizedSchemaPath.lastIndexOf("/");
+    const dir =
+      lastSlash >= 0
+        ? normalizedSchemaPath.substring(0, lastSlash)
+        : normalizedSchemaPath;
 
     try {
       const selected = await PlatformService.selectFile(
@@ -314,6 +325,7 @@
         description: `Created file at ${pathToCheck}`,
       });
       wranglerPath = pathToCheck;
+      validationNonce++;
     } catch (e: any) {
       toast.error("Failed to create file", {
         description: e?.message || String(e),
@@ -347,6 +359,7 @@
 <svelte:window
   onkeydown={(e) => {
     if (e.key === "Escape" && schemaState.showProjectSettingsModal) {
+      e.stopPropagation();
       schemaState.showProjectSettingsModal = false;
     }
   }}
@@ -428,7 +441,7 @@
             type="text"
             bind:value={wranglerPath}
             placeholder="e.g. ../../wrangler.toml or wrangler.jsonc"
-            class="input input-bordered w-full pl-10 pr-4 rounded-field bg-base-100 border-base-300 text-base-content focus:input-primary transition-all font-mono text-xs h-11"
+            class="input w-full pl-10 pr-4 font-mono text-xs h-11"
           />
         </div>
 
@@ -619,7 +632,7 @@
           </label>
           {#if editorSavedFeedback}
             <span
-              class="flex items-center gap-1 text-[10px] text-success font-medium animate-in fade-in duration-150"
+              class="flex items-center gap-1 text-[10px] text-success font-medium"
             >
               <Check class="w-3 h-3" />
               <span>Saved</span>
@@ -629,7 +642,7 @@
         <select
           id="editor-preference-select"
           bind:value={preferredEditor}
-          class="select select-bordered select-sm w-full rounded-field font-sans text-xs bg-base-100"
+          class="select select-sm w-full font-sans text-xs bg-base-100"
         >
           <option value="auto">Auto-Detect (VS Code / Cursor)</option>
           <option value="vscode">Visual Studio Code (vscode://)</option>
