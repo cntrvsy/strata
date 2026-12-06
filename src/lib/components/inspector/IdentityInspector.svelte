@@ -41,12 +41,12 @@
           name: "Clerk",
           title: "Clerk Authentication",
           badge: "Clerk Auth",
-          gradient: "from-purple-500/20 via-indigo-500/10 to-transparent",
-          borderColor: "border-purple-500/40",
-          badgeClass: "badge-secondary",
+          gradient: "from-accent/20 via-primary/10 to-transparent",
+          borderColor: "border-accent/40",
+          badgeClass: "badge-soft badge-accent",
           icon: FingerprintPattern,
-          textColor: "text-purple-400",
-          iconBg: "bg-purple-500/10",
+          textColor: "text-accent",
+          iconBg: "bg-accent/10",
           docsUrl: "https://clerk.com/docs/integrations/webhooks/sync-data",
           mirrorTableName: "clerkUsers",
           mirrorKey: "clerkUserId",
@@ -68,15 +68,15 @@ export const clerkUsers = sqliteTable("clerkUsers", {
           name: "WorkOS",
           title: "WorkOS Enterprise SSO",
           badge: "WorkOS SSO",
-          gradient: "from-emerald-500/20 via-teal-500/10 to-transparent",
-          borderColor: "border-emerald-500/40",
-          badgeClass: "badge-accent",
+          gradient: "from-success/20 via-secondary/10 to-transparent",
+          borderColor: "border-success/40",
+          badgeClass: "badge-soft badge-success",
           icon: Building2,
-          textColor: "text-emerald-400",
-          iconBg: "bg-emerald-500/10",
+          textColor: "text-success",
+          iconBg: "bg-success/10",
           docsUrl: "https://workos.com/docs/events",
-          mirrorTableName: "workosUsers",
-          mirrorKey: "workosUserId",
+          mirrorTableName: "organizations",
+          mirrorKey: "workosOrgId",
           description:
             "WorkOS manages Enterprise Single Sign-On (SAML/OIDC) and Directory Sync (SCIM). Your D1 database stores organization and enterprise user references synchronized via WorkOS Webhook Events.",
           snippet: `// Recommended D1 WorkOS Organization Mirror
@@ -118,7 +118,7 @@ export const organizations = sqliteTable("organizations", {
     if (ok) {
       copiedSnippet = true;
       toast.success(`Copied ${config.mirrorTableName} Schema Snippet`, {
-        description: "Paste into your schema module (e.g. src/schema/clerk.ts or src/schema.ts)."
+        description: `Paste into your schema module (e.g. src/schema/${isClerk ? "clerk" : "workos"}.ts or src/schema.ts).`
       });
       setTimeout(() => {
         copiedSnippet = false;
@@ -138,7 +138,7 @@ export const organizations = sqliteTable("organizations", {
 </script>
 
 <div
-  class="w-full h-full max-h-full bg-base-100 border-l border-base-300 flex flex-col min-h-0 overflow-hidden animate-in slide-in-from-right-8 duration-300 select-none"
+  class="w-full h-full max-h-full bg-base-100 border-l border-base-300 flex flex-col min-h-0 overflow-hidden select-none"
   data-testid="identity-inspector-panel"
 >
   <!-- Header -->

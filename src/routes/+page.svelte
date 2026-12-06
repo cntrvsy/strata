@@ -6,11 +6,12 @@
    * It handles global keyboard shortcuts, drag-and-drop relationship creation,
    * and coordinates the synchronization between UI events and AST persistence.
    */
-  import { addEdge, SvelteFlowProvider } from "@xyflow/svelte";
+  import { SvelteFlowProvider } from "@xyflow/svelte";
   import type { Connection } from "@xyflow/svelte";
   import { onMount } from "svelte";
   import { PaneGroup, Pane, PaneResizer } from "paneforge";
   import { schemaState } from "#lib/state";
+  import { updateState } from "#lib/state/updateState.svelte";
   import { PlatformService } from "#lib/services/platform";
 
   // --- Components ---
@@ -76,7 +77,7 @@
 
   // Register the file with the Rust-side watcher when the path changes
   $effect(() => {
-    if (schemaState.filePath) {
+    if (schemaState.filePath && PlatformService.isTauri()) {
       import("@tauri-apps/api/core").then(({ invoke }) => {
         invoke("watch_file", { path: schemaState.filePath }).catch((err) =>
           console.warn("[Strata] Watcher path register failed:", err),
@@ -106,11 +107,32 @@
    * Global Keyboard Shortcut Handler.
    */
   function handleKeyDown(e: KeyboardEvent) {
+    if (
+      schemaState.showHelpModal ||
+      schemaState.showProjectSettingsModal ||
+      schemaState.showConfirmModal ||
+      schemaState.showConnectionModelerModal ||
+      updateState.showModal ||
+      showSearchPalette
+    ) {
+      return;
+    }
+
     const isInput = ["INPUT", "TEXTAREA", "SELECT"].includes(
       (e.target as HTMLElement)?.tagName,
     );
 
-    if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+    if (e.key === "?" && !isInput) {
+      e.preventDefault();
+      schemaState.showHelpModal = true;
+      return;
+    }
+
+    if (!schemaState.filePath && !schemaState.isSandboxMode) {
+      return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
       saveDiagramChanges();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
@@ -119,9 +141,6 @@
     } else if (e.key === "/" && !isInput && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       showSearchPalette = true;
-    } else if (e.key === "?" && !isInput) {
-      e.preventDefault();
-      schemaState.showHelpModal = true;
     } else if (e.key === "0" && !isInput && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       schemaState.zoomOutToDiagram();

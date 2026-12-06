@@ -80,7 +80,7 @@
           <div class="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
             {#if col.ttl !== undefined && col.ttl !== null}
               <span
-                class="badge badge-xs bg-info/10 text-info border-info/20 px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono gap-1"
+                class="badge badge-xs badge-soft badge-info font-bold font-mono gap-1"
               >
                 <Clock class="w-2.5 h-2.5" />
                 TTL: {col.ttl}s
@@ -88,7 +88,7 @@
             {/if}
             {#if col.metadata}
               <span
-                class="badge badge-xs bg-success/10 text-success border-success/20 px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono gap-1 truncate max-w-40"
+                class="badge badge-xs badge-soft badge-success font-bold font-mono gap-1 truncate max-w-40"
                 title={col.metadata}
               >
                 <Tag class="w-2.5 h-2.5" />

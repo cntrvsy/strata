@@ -28,7 +28,7 @@
 
 {#if schemaState.machine.current === "EMPTY" && !schemaState.isSandboxMode}
   <div
-    class="fixed inset-0 z-20 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-base-300/40 backdrop-blur-md animate-in fade-in duration-300"
+    class="fixed inset-0 z-20 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-base-300/40 backdrop-blur-md"
     data-testid="welcome-launcher"
   >
     <div
@@ -94,7 +94,7 @@
       <!-- Tab Content Area -->
       <div class="card-body p-6 overflow-y-auto space-y-4">
         {#if activeTab === "quickstart"}
-          <div class="space-y-4 animate-in fade-in duration-200">
+          <div class="space-y-4">
             <!-- Focused Drop Zone / File Opener -->
             <button
               class="w-full border-2 border-dashed border-base-300 hover:border-primary/60 bg-base-200/20 hover:bg-primary/5 rounded-box p-6 flex flex-col items-center justify-center text-center transition-all group cursor-pointer"
@@ -145,7 +145,7 @@
                       Last Opened
                     </span>
                     <span class="text-xs font-bold truncate text-base-content">
-                      {schemaState.recentFiles[0].split("/").pop()}
+                      {schemaState.recentFiles[0].split(/[/\\]/).pop()}
                     </span>
                   </div>
                 </div>
@@ -200,7 +200,7 @@
             {/if}
           </div>
         {:else if activeTab === "templates"}
-          <div class="space-y-2 animate-in fade-in duration-200">
+          <div class="space-y-2">
             <div class="flex items-center justify-between px-1 mb-1">
               <span class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">
                 Interactive Starter Schemas
@@ -235,7 +235,7 @@
             </ul>
           </div>
         {:else if activeTab === "recents"}
-          <div class="space-y-2 animate-in fade-in duration-200">
+          <div class="space-y-2">
             <div class="flex items-center justify-between px-1 mb-1">
               <span class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">
                 Recently Opened Files
@@ -269,7 +269,7 @@
                     </div>
                     <div class="flex flex-col min-w-0 flex-1">
                       <span class="font-bold text-xs truncate text-base-content group-hover:text-primary transition-colors">
-                        {path.split("/").pop()}
+                        {path.split(/[/\\]/).pop()}
                       </span>
                       <span class="text-[9.5px] text-base-content/40 font-mono truncate">
                         {path}

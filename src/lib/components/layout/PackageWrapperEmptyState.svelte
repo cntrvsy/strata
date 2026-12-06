@@ -17,7 +17,7 @@
 
 {#if info}
   <div
-    class="absolute inset-0 z-40 flex items-center justify-center p-6 bg-base-100/40 backdrop-blur-sm animate-in fade-in zoom-in-95 duration-200"
+    class="absolute inset-0 z-40 flex items-center justify-center p-6 bg-base-100/40 backdrop-blur-sm"
     data-testid="package-wrapper-empty-state"
   >
     <div

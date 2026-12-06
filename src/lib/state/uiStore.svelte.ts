@@ -71,7 +71,7 @@ export class UIState {
 
 	/** Toggle subgraph focus lock */
 	toggleFocusLock(targetNodeId?: string) {
-		if (this.isFocusLocked) {
+		if (this.isFocusLocked && (!targetNodeId || targetNodeId === this.focusLockedNodeId)) {
 			this.clearFocusLock();
 		} else {
 			const node = targetNodeId || this.hoveredNodeId || this.activeInspectorNodeId;

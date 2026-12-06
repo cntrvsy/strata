@@ -122,7 +122,8 @@
   }
 
   function handleKeyDown(e: KeyboardEvent) {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && schemaState.showConnectionModelerModal) {
+      e.stopPropagation();
       close();
     }
   }
@@ -183,19 +184,20 @@
   }
 </script>
 
+<svelte:window onkeydown={handleKeyDown} />
+
 {#if schemaState.showConnectionModelerModal && data}
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="fixed inset-0 z-150 flex items-center justify-center bg-neutral/60 backdrop-blur-md p-4"
     transition:fade={{ duration: 150 }}
-    role="dialog"
-    aria-modal="true"
-    tabindex="-1"
-    onkeydown={handleKeyDown}
+    onclick={(e) => e.target === e.currentTarget && close()}
   >
     <div
       class="bg-base-100 rounded-box w-full max-w-xl shadow-2xl border border-base-300 overflow-hidden flex flex-col font-sans"
+      role="dialog"
+      aria-modal="true"
       transition:scale={{ start: 0.95, duration: 150, easing: cubicOut }}
     >
       <!-- Modal Header -->
@@ -212,13 +214,13 @@
             </h3>
             <div class="flex items-center gap-2 mt-0.5">
               <span
-                class="badge badge-sm badge-primary/15 text-primary border-primary/30 font-mono font-medium"
+                class="badge badge-sm badge-soft badge-primary font-mono font-medium"
               >
                 {sourceTable}
               </span>
               <ArrowRight class="w-3.5 h-3.5 text-base-content/40" />
               <span
-                class="badge badge-sm badge-secondary/15 text-secondary border-secondary/30 font-mono font-medium"
+                class="badge badge-sm badge-soft badge-secondary font-mono font-medium"
               >
                 {targetTable}
               </span>
@@ -312,7 +314,7 @@
                   </label>
                   <select
                     id="source-col-select"
-                    class="select select-bordered select-sm w-full font-mono text-xs"
+                    class="select select-sm w-full font-mono text-xs"
                     bind:value={selectedSourceCol}
                   >
                     {#each sourceColumns as col}
@@ -332,7 +334,7 @@
                   </label>
                   <select
                     id="target-col-select"
-                    class="select select-bordered select-sm w-full font-mono text-xs"
+                    class="select select-sm w-full font-mono text-xs"
                     bind:value={selectedTargetCol}
                   >
                     {#each targetColumns as col}
@@ -357,7 +359,7 @@
                     <input
                       id="new-col-name"
                       type="text"
-                      class="input input-bordered input-sm w-full font-mono text-xs"
+                      class="input input-sm w-full font-mono text-xs"
                       bind:value={newColName}
                       placeholder="e.g. userId"
                     />
@@ -372,7 +374,7 @@
                     </label>
                     <select
                       id="new-col-type"
-                      class="select select-bordered select-sm w-full font-mono text-xs"
+                      class="select select-sm w-full font-mono text-xs"
                       bind:value={newColType}
                     >
                       <option value="integer">integer</option>
@@ -390,7 +392,7 @@
                   </label>
                   <select
                     id="new-target-col-select"
-                    class="select select-bordered select-sm w-full font-mono text-xs"
+                    class="select select-sm w-full font-mono text-xs"
                     bind:value={selectedTargetCol}
                   >
                     {#each targetColumns as col}
@@ -415,12 +417,15 @@
                 <span>Generated Drizzle Syntax</span>
               </div>
               <code class="text-xs font-mono text-primary break-all">
-                {fkMode === "existing"
-                  ? selectedSourceCol || "col"
-                  : newColName || "col"}: {newColType}("{fkMode === "existing"
-                  ? selectedSourceCol || "col"
-                  : newColName || "col"}").references(() =&gt; {targetTable}.{selectedTargetCol ||
-                  "id"})
+                {#if fkMode === "existing"}
+                  {@const existingCol = sourceColumns.find((c) => c.name === selectedSourceCol)}
+                  {@const existingType = existingCol?.definition?.split("(")[0] || "text"}
+                  {selectedSourceCol || "col"}: {existingType}("{selectedSourceCol ||
+                    "col"}").references(() =&gt; {targetTable}.{selectedTargetCol || "id"})
+                {:else}
+                  {newColName || "col"}: {newColType}("{newColName ||
+                    "col"}").references(() =&gt; {targetTable}.{selectedTargetCol || "id"})
+                {/if}
               </code>
             </div>
           </div>

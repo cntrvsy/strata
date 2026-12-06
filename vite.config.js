@@ -1,5 +1,6 @@
 import adapter from "@sveltejs/adapter-static";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
+import { svelteDevtools } from "@sveltejs/vite-devtools-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vitest/config";
 import { sveltekit } from "@sveltejs/kit/vite";
@@ -13,18 +14,15 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
+  devtools: { apply: "serve" },
   plugins: [
     tailwindcss(),
+    svelteDevtools(),
     sveltekit({
       preprocess: vitePreprocess(),
       adapter: adapter({
         fallback: "index.html"
       }),
-      inspector: {
-        toggleKeyCombo: "alt-x",
-        showToggleButton: "always",
-        toggleButtonPos: "bottom-left"
-      }
     }),
   ],
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

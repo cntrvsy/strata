@@ -15,6 +15,7 @@
     useSvelteFlow,
   } from "@xyflow/svelte";
   import { schemaState } from "#lib/state";
+  import { updateState } from "#lib/state/updateState.svelte";
   import TableNode from "#lib/components/diagram/TableNode.svelte";
   import IdentityNode from "#lib/components/diagram/IdentityNode.svelte";
   import DurableObjectNode from "#lib/components/diagram/DurableObjectNode.svelte";
@@ -101,15 +102,18 @@
     if (
       e.target instanceof HTMLInputElement ||
       e.target instanceof HTMLTextAreaElement ||
+      e.target instanceof HTMLSelectElement ||
       (e.target as HTMLElement)?.isContentEditable ||
       schemaState.showHelpModal ||
       schemaState.showProjectSettingsModal ||
-      schemaState.showConfirmModal
+      schemaState.showConfirmModal ||
+      schemaState.showConnectionModelerModal ||
+      updateState.showModal
     ) {
       return;
     }
 
-    if (e.key === "f" || e.key === "F") {
+    if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) {
       schemaState.toggleFocusLock();
       if (schemaState.isFocusLocked) {
         toast.info("Subgraph Focus Locked", {
@@ -237,15 +241,6 @@
           ? "https://clerk.com/docs/integrations/webhooks/sync-data"
           : "https://workos.com/docs/events";
       PlatformService.openExternal(url);
-    } else if (
-      (action === "inspect_node" || action === "add_field") &&
-      targetId
-    ) {
-      schemaState.activeInspectorNodeId = targetId;
-      schemaState.nodes = schemaState.nodes.map((n) => ({
-        ...n,
-        selected: n.id === targetId,
-      }));
     } else if (action === "open_in_editor" && targetId) {
       const node = schemaState.nodes.find((n) => n.id === targetId);
       const targetFile =
@@ -371,7 +366,7 @@
     />
     <Background
       bgColor="#282c34"
-      patternColor="oklch(var(--bc) / 0.08)"
+      patternColor="color-mix(in oklch, var(--color-base-content) 14%, transparent)"
       gap={20}
     />
     <MiniMap
@@ -382,7 +377,7 @@
 
   {#if schemaState.isFocusLocked || schemaState.activeFilter}
     <div
-      class="absolute top-4 left-1/2 -translate-x-1/2 z-40 bg-base-100/95 backdrop-blur-md border border-base-300 shadow-2xl px-3.5 py-1.5 rounded-full flex items-center gap-2.5 text-xs select-none animate-in fade-in zoom-in-95 duration-200"
+      class="absolute top-4 left-1/2 -translate-x-1/2 z-40 bg-base-100/95 backdrop-blur-md border border-base-300 shadow-2xl px-3.5 py-1.5 rounded-full flex items-center gap-2.5 text-xs select-none"
     >
       {#if schemaState.isFocusLocked}
         <span class="w-2 h-2 rounded-full bg-primary animate-ping"></span>

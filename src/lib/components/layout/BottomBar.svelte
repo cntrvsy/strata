@@ -19,7 +19,6 @@
     Lightbulb,
     CircleX,
     Crosshair,
-    Heart,
   } from "lucide-svelte";
   import { schemaState } from "#lib/state";
   import { PlatformService } from "#lib/services/platform";
@@ -107,9 +106,10 @@
         </div>
         {#if !schemaState.isValid && schemaState.error}
           <div
-            class="p-3 bg-error/10 border border-error/25 rounded-field flex flex-col gap-1.5 font-sans"
+            role="alert"
+            class="alert alert-soft alert-error rounded-field flex flex-col items-start gap-1.5 font-sans p-3"
           >
-            <div class="flex items-center gap-1.5 text-error font-bold text-xs">
+            <div class="flex items-center gap-1.5 font-bold text-xs">
               <TriangleAlert class="w-3.5 h-3.5 shrink-0" />
               <span
                 >{schemaState.errorType === "disk"
@@ -261,7 +261,7 @@
                       </span>
                       <span>{issue.symbolName || "Schema"}</span>
                     </span>
-                    {#if issue.line}
+                    {#if issue.line && !schemaState.isSandboxMode}
                       <button
                         class="px-1.5 py-0.5 rounded-field bg-base-300/60 hover:bg-primary/20 hover:text-primary font-mono text-[9px] transition-colors"
                         onclick={() => {
@@ -288,12 +288,10 @@
                   <p class="text-base-content/80 font-sans leading-tight">
                     {issue.message}
                   </p>
-                  {#if issue.suggestedFix && issue.symbolName}
+                  {#if issue.suggestedFix && !schemaState.isSandboxMode}
                     <button
                       class="btn btn-xs btn-ghost text-primary border border-primary/20 rounded-field text-[9px] h-6 min-h-6 self-start mt-0.5 gap-1 hover:bg-primary/10"
-                      onclick={() =>
-                        issue.symbolName &&
-                        schemaState.repairNodeJsdoc(issue.symbolName)}
+                      onclick={() => schemaState.applyAuditFix(issue)}
                     >
                       <Wrench class="w-3 h-3" />
                       <span>{issue.suggestedFix.label}</span>

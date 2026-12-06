@@ -115,6 +115,11 @@
     }
   });
 
+  $effect(() => {
+    void query;
+    selectedIndex = 0;
+  });
+
   function jumpToEntity(result: (typeof searchResults)[0]) {
     if (!result) return;
     schemaState.activeInspectorNodeId = result.id;
@@ -139,10 +144,14 @@
   function handleKeyDown(e: KeyboardEvent) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      selectedIndex = Math.min(selectedIndex + 1, searchResults.length - 1);
+      if (searchResults.length > 0) {
+        selectedIndex = Math.min(selectedIndex + 1, searchResults.length - 1);
+      }
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      selectedIndex = Math.max(selectedIndex - 1, 0);
+      if (searchResults.length > 0) {
+        selectedIndex = Math.max(selectedIndex - 1, 0);
+      }
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (searchResults[selectedIndex]) {
@@ -150,14 +159,19 @@
       }
     } else if (e.key === "Escape") {
       e.preventDefault();
+      e.stopPropagation();
       show = false;
     }
   }
 </script>
 
 {#if show}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="fixed inset-0 z-50 flex items-start justify-center bg-neutral/60 backdrop-blur-md pt-20 p-4"
+    onclick={(e) => e.target === e.currentTarget && (show = false)}
+  >
     transition:fade={{ duration: 100 }}
     role="dialog"
     aria-modal="true"

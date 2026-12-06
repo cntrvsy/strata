@@ -261,7 +261,7 @@
 
       {#if data.strata?.alarms !== false}
         <span
-          class="badge badge-xs bg-amber-500/10 text-amber-500 border border-amber-500/20 text-[9px] font-mono gap-1"
+          class="badge badge-xs badge-soft badge-warning text-[9px] font-mono gap-1"
           title="Scheduled Alarm Wakeups Supported"
         >
           <Clock class="w-2.5 h-2.5" />
@@ -271,7 +271,7 @@
 
       {#if data.strata?.websockets}
         <span
-          class="badge badge-xs bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[9px] font-mono gap-1"
+          class="badge badge-xs badge-soft badge-success text-[9px] font-mono gap-1"
           title="Stateful WebSocket Hibernation Enabled"
         >
           <Network class="w-2.5 h-2.5" />
@@ -281,7 +281,7 @@
 
       {#if data.strata?.hibernation}
         <span
-          class="badge badge-xs bg-info/10 text-info border border-info/20 text-[9px] font-mono gap-1"
+          class="badge badge-xs badge-soft badge-info text-[9px] font-mono gap-1"
           title="Actor Memory Hibernation Enabled"
         >
           <Moon class="w-2.5 h-2.5" />

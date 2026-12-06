@@ -149,7 +149,9 @@ export class UpdateState {
 					rawUpdate: result.rawUpdate,
 				};
 				this.status = 'available';
-				this.hasUnseenUpdate = true;
+				if (!this.showModal) {
+					this.hasUnseenUpdate = true;
+				}
 			} else {
 				this.status = 'up-to-date';
 				this.updateInfo = null;

@@ -1665,9 +1665,9 @@ export class SchemaState {
 	private getDefaultDialogPath(): string | undefined {
 		const activePath = this.filePath || (this.recentFiles.length > 0 ? this.recentFiles[0] : null);
 		if (activePath) {
-			const parts = activePath.split('/');
-			parts.pop(); // Remove filename
-			return parts.join('/');
+			const normalized = activePath.replace(/\\/g, '/');
+			const lastSlash = normalized.lastIndexOf('/');
+			return lastSlash > 0 ? normalized.substring(0, lastSlash) : undefined;
 		}
 		return undefined;
 	}
@@ -1680,8 +1680,14 @@ export class SchemaState {
 		const template = SAMPLE_TEMPLATES[templateKey] || SAMPLE_TEMPLATES['ai-agent-rag'];
 
 		this.isSandboxMode = true;
-		this.sandboxTemplateKey = templateKey;
+		this.sandboxTemplateKey = template.key;
 		this.filePath = null;
+		this.nodes = [];
+		this.edges = [];
+		uiState.resetSelection();
+		uiState.clearFocusLock();
+		uiState.activeFilter = null;
+		this.zoomedNodeId = null;
 		this.wranglerBindings = template.wranglerBindings ? [...template.wranglerBindings] : [];
 		this.machine.send("OPEN");
 
@@ -1767,6 +1773,15 @@ export class SchemaState {
 			} catch {
 				// Sibling index.ts does not exist or cannot be read; proceed with targetPath
 			}
+		}
+
+		if (targetPath !== this.filePath) {
+			this.nodes = [];
+			this.edges = [];
+			uiState.resetSelection();
+			uiState.clearFocusLock();
+			uiState.activeFilter = null;
+			this.zoomedNodeId = null;
 		}
 
 		this.filePath = targetPath;
@@ -2249,8 +2264,10 @@ export class SchemaState {
 				}
 			});
 
-			this.isRecentlySaved = true;
-			setTimeout(() => (this.isRecentlySaved = false), 1500);
+			if (this.machine.current !== "ERROR") {
+				this.isRecentlySaved = true;
+				setTimeout(() => (this.isRecentlySaved = false), 1500);
+			}
 			return;
 		}
 		
@@ -2275,8 +2292,10 @@ export class SchemaState {
 			return currentCode;
 		});
 
-		this.isRecentlySaved = true;
-		setTimeout(() => (this.isRecentlySaved = false), 1500);
+		if (this.machine.current !== "ERROR") {
+			this.isRecentlySaved = true;
+			setTimeout(() => (this.isRecentlySaved = false), 1500);
+		}
 	}
 
 	async renameTable(oldName: string, newName: string) {
@@ -2626,6 +2645,13 @@ export class SchemaState {
 		this.errorLoc = null;
 		this.errorType = null;
 		this.activeInspectorNodeId = null;
+		this.zoomedNodeId = null;
+		uiState.resetSelection();
+		uiState.clearFocusLock();
+		uiState.activeFilter = null;
+		this.wranglerPath = undefined;
+		this.wranglerBindings = [];
+		this.wranglerConfigFilePath = null;
 		this.isSandboxMode = false;
 		this.packageWrapperInfo = null;
 		this.auditIssues = [];

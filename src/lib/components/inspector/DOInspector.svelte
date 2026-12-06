@@ -32,9 +32,11 @@
 
   const columns = $derived(data?.columns || []);
   const isSqlite = $derived(
-    data.storage === "sqlite" ||
+    strataData.storage === "sqlite" ||
+      data.storage === "sqlite" ||
       (wranglerBinding?.extra as any)?.storage === "sqlite" ||
-      data.isSqlite,
+      data.isSqlite ||
+      (!strataData.storage && !data.storage),
   );
 </script>
 
@@ -58,13 +60,13 @@
       <div class="flex items-center gap-1.5">
         {#if wranglerBinding}
           <span
-            class="badge badge-xs bg-success/10 text-success border-success/20 px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono"
+            class="badge badge-xs badge-soft badge-success font-bold font-mono"
           >
             Bound: {wranglerBinding.name}
           </span>
         {:else}
           <span
-            class="badge badge-xs bg-warning/10 text-warning border-warning/20 px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono"
+            class="badge badge-xs badge-soft badge-warning font-bold font-mono"
             title="Binding not found in wrangler.jsonc"
           >
             Unbound
@@ -122,12 +124,13 @@
   <!-- Missing File Warning Banner -->
   {#if missingWarning}
     <div
-      class="p-3 bg-warning/10 border border-warning/20 rounded-box text-[11px] text-base-content/90 flex items-start gap-2.5 leading-relaxed"
+      role="alert"
+      class="alert alert-soft alert-warning p-3 rounded-box text-[11px] flex items-start gap-2.5 leading-relaxed"
     >
-      <TriangleAlert class="w-4 h-4 text-warning shrink-0 mt-0.5" />
+      <TriangleAlert class="w-4 h-4 shrink-0 mt-0.5" />
       <div class="flex flex-col gap-0.5">
-        <span class="font-bold text-xs text-warning">Source File Warning</span>
-        <span>{missingWarning}</span>
+        <span class="font-bold text-xs">Source File Warning</span>
+        <span class="text-base-content/90">{missingWarning}</span>
       </div>
     </div>
   {/if}

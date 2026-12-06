@@ -20,6 +20,9 @@ vite.config.ts.timestamp-*
 # Tauri
 /src-tauri/target/
 
+# Launch Video Outputs
+/brag-output/
+
 # Keys & Secrets
 strata_key
 strata_key.pub

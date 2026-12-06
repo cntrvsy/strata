@@ -22,24 +22,33 @@
   import { updateState } from "#lib/state/updateState.svelte";
   import { PlatformService } from "#lib/services/platform";
   import { fade, scale } from "svelte/transition";
-
-  function formatBytes(bytes: number): string {
-    if (bytes === 0) return "0 B";
-    const k = 1024;
-    const sizes = ["B", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-  }
 </script>
 
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === "Escape" && updateState.showModal && !updateState.isBusy) {
+      e.stopPropagation();
+      updateState.closeModal();
+    }
+  }}
+/>
+
 {#if updateState.showModal}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="fixed inset-0 bg-neutral/60 backdrop-blur-md z-100 flex items-center justify-center p-4 select-none"
     transition:fade={{ duration: 150 }}
+    onclick={(e) =>
+      e.target === e.currentTarget &&
+      !updateState.isBusy &&
+      updateState.closeModal()}
   >
     <!-- Modal Container -->
     <div
-      class="bg-base-100 border border-base-300/90 rounded-box shadow-2xl w-full max-w-md overflow-hidden flex flex-col animate-in zoom-in-95 duration-150 relative"
+      class="bg-base-100 border border-base-300/90 rounded-box shadow-2xl w-full max-w-md overflow-hidden flex flex-col relative"
+      role="dialog"
+      aria-modal="true"
       transition:scale={{ duration: 150, start: 0.95 }}
     >
       <!-- Modal Header -->
@@ -62,6 +71,7 @@
         <button
           class="btn btn-ghost btn-xs btn-square rounded-field text-base-content/60 hover:text-base-content hover:bg-base-200"
           onclick={() => updateState.closeModal()}
+          disabled={updateState.isBusy}
           aria-label="Close modal"
         >
           <X class="w-4 h-4" />
