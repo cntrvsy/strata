@@ -19,6 +19,10 @@
     Eye,
     EyeOff,
     Workflow,
+    LayoutGrid,
+    Network,
+    Image,
+    Check,
     Settings,
     Menu,
     CircleArrowUp,
@@ -30,11 +34,36 @@
   import { updateState } from "#lib/state/updateState.svelte";
   import { PlatformService } from "#lib/services/platform";
   import { SAMPLE_TEMPLATES } from "#lib/mock";
-  import { toPng } from "html-to-image";
-  import { getNodesBounds, getViewportForBounds } from "@xyflow/svelte";
   import UpdateModal from "#lib/components/modals/UpdateModal.svelte";
-  import { arrangeLayout } from "#lib/services/layout";
+  import {
+    arrangeLayout,
+    LAYOUT_MODES,
+    LAYOUT_MODE_STORAGE_KEY,
+    type LayoutMode,
+  } from "#lib/services/layout";
+  import {
+    exportDiagramPng,
+    exportDiagramSvg,
+    yieldToPaint,
+    type ExportFormat,
+  } from "#lib/services/exportDiagram";
   import { startStrataTour } from "#lib/services/tour";
+
+  function loadSavedLayoutMode(): LayoutMode {
+    if (typeof localStorage === "undefined") return "widescreen";
+    const saved = localStorage.getItem(LAYOUT_MODE_STORAGE_KEY);
+    if (saved === "widescreen" || saved === "stress" || saved === "layered") {
+      return saved;
+    }
+    return "widescreen";
+  }
+
+  let layoutMode = $state<LayoutMode>(loadSavedLayoutMode());
+  let isExporting = $state(false);
+  let hasShownCompactTip = $state(false);
+  const currentLayoutOption = $derived(
+    LAYOUT_MODES.find((m) => m.id === layoutMode) ?? LAYOUT_MODES[0],
+  );
 
   /** Dismiss active element focus to cleanly close DaisyUI dropdowns */
   function closeDropdown() {
@@ -75,10 +104,10 @@
   }
 
   /**
-   * Automatically arranges all table nodes in the diagram.
-   * Patches the layout and updates the disk schema file in one pass.
+   * Automatically arranges all table nodes in the diagram using the selected
+   * topology algorithm, then saves coordinates to the schema manifest/file.
    */
-  async function onAutoLayout() {
+  async function onAutoLayout(requestedMode: LayoutMode = layoutMode) {
     if (schemaState.nodes.length === 0) return;
 
     schemaState.isArrangingLayout = true;
@@ -87,10 +116,30 @@
       const arranged = await arrangeLayout(
         schemaState.nodes,
         schemaState.edges,
+        requestedMode,
       );
       schemaState.nodes = arranged;
       schemaState.requestFitView();
       await schemaState.saveToFile();
+
+      if (
+        schemaState.nodes.length >= 12 &&
+        !schemaState.compactMode &&
+        !hasShownCompactTip
+      ) {
+        hasShownCompactTip = true;
+        const { toast } = await import("svelte-sonner");
+        toast.info("Tip: Compact View available", {
+          description:
+            "This schema has 12+ tables. Use Compact View (eye icon) to collapse non-FK columns for a cleaner overview.",
+          action: {
+            label: "Enable Compact",
+            onClick: () => {
+              schemaState.compactMode = true;
+            },
+          },
+        });
+      }
     } catch (err) {
       console.error("[Strata] Auto-layout failed:", err);
       schemaState.machine.send("FAIL");
@@ -101,67 +150,67 @@
     }
   }
 
+  async function onSelectLayoutMode(mode: LayoutMode) {
+    layoutMode = mode;
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(LAYOUT_MODE_STORAGE_KEY, mode);
+    }
+    closeDropdown();
+    await onAutoLayout(mode);
+  }
+
+  function formatBytesKb(bytes: number): string {
+    return bytes >= 1024 * 1024
+      ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
   /**
-   * Captures the current diagram state as a high-resolution PNG.
-   * Automatically calculates bounds and viewport to ensure perfect framing.
+   * Export the diagram viewport as adaptive 2x PNG or infinite-zoom Vector SVG,
+   * yielding two paint frames so loading feedback is visible immediately.
    */
-  async function exportToImage() {
+  async function onExportDiagram(format: ExportFormat) {
     const el = document.querySelector(".svelte-flow__viewport") as HTMLElement;
-    if (!el || !schemaState.nodes.length) return;
+    if (!el || !schemaState.nodes.length || isExporting) return;
+
+    closeDropdown();
+    isExporting = true;
+    const toastId = "strata-export";
+    const { toast } = await import("svelte-sonner");
+
+    toast.loading(
+      format === "png"
+        ? "Rendering PNG diagram (2×)..."
+        : "Rendering SVG vector diagram...",
+      {
+        id: toastId,
+        description: `Capturing ${schemaState.nodes.length} nodes...`,
+      },
+    );
 
     try {
-      const nodesBounds = getNodesBounds(schemaState.nodes);
-      const padding = 100;
-      const imageWidth = nodesBounds.width + padding * 2;
-      const imageHeight = nodesBounds.height + padding * 2;
+      await yieldToPaint();
+      const schemaName = schemaState.filePath?.split(/[/\\]/).pop();
+      const result =
+        format === "png"
+          ? await exportDiagramPng(el, schemaState.nodes, schemaName)
+          : await exportDiagramSvg(el, schemaState.nodes, schemaName);
 
-      const viewport = getViewportForBounds(
-        nodesBounds,
-        imageWidth,
-        imageHeight,
-        0.1,
-        4.0,
-        0.1,
-      );
-
-      const dataUrl = await toPng(el, {
-        backgroundColor: "#282c34",
-        width: imageWidth,
-        height: imageHeight,
-        style: {
-          width: `${imageWidth}px`,
-          height: `${imageHeight}px`,
-          transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
-        },
-        filter: (node) => {
-          const cl = (node as HTMLElement).classList;
-          if (cl) {
-            return (
-              !cl.contains("svelte-flow__controls") &&
-              !cl.contains("svelte-flow__minimap")
-            );
-          }
-          return true;
-        },
-        pixelRatio: 4,
+      toast.success(format === "png" ? "PNG Exported" : "SVG Exported", {
+        id: toastId,
+        description:
+          format === "png"
+            ? `${result.width}×${result.height}px (${result.pixelRatio}×) · ${formatBytesKb(result.bytes)}`
+            : `Vector (${result.width}×${result.height} viewBox) · ${formatBytesKb(result.bytes)}`,
       });
-
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `strata-${schemaState.filePath?.split(/[/\\]/).pop() || "schema"}-${Date.now()}.png`;
-      a.click();
-
-      // Show the export successful toast for 4 seconds
-      schemaState.showExportToast = true;
-      setTimeout(() => {
-        schemaState.showExportToast = false;
-      }, 4000);
     } catch (err: any) {
-      console.error("[Strata] Capture failed:", err);
-      const { toast } = await import("svelte-sonner");
-      toast.error("PNG Export Failed", {
+      console.error("[Strata] Export failed:", err);
+      toast.error(`${format.toUpperCase()} Export Failed`, {
+        id: toastId,
         description: err?.message || "Unable to capture diagram canvas.",
       });
+    } finally {
+      isExporting = false;
     }
   }
 </script>
@@ -428,29 +477,131 @@
             </button>
           </div>
 
-          <div
-            class="tooltip tooltip-bottom text-[10px] font-sans"
-            data-tip="Auto Layout Diagram"
-          >
-            <button
-              class="btn btn-ghost btn-xs btn-square w-7 h-7 rounded-field text-base-content/70 hover:text-base-content hover:bg-base-200/80"
-              onclick={onAutoLayout}
+          <div class="join items-center">
+            <div
+              class="tooltip tooltip-bottom text-[10px] font-sans"
+              data-tip={`Auto Layout (${currentLayoutOption.label})`}
             >
-              <Workflow class="w-3.5 h-3.5" />
-            </button>
+              <button
+                class="btn btn-ghost btn-xs join-item h-7 px-1.5 text-base-content/75 hover:text-base-content hover:bg-base-200/80"
+                onclick={() => onAutoLayout()}
+                disabled={schemaState.isArrangingLayout}
+                data-testid="auto-layout-button"
+                aria-label="Auto Layout Diagram"
+              >
+                {#if schemaState.isArrangingLayout}
+                  <span class="loading loading-spinner loading-xs"></span>
+                {:else}
+                  <Workflow class="w-3.5 h-3.5" />
+                {/if}
+              </button>
+            </div>
+            <div class="dropdown dropdown-end">
+              <div
+                tabindex="0"
+                role="button"
+                class="btn btn-ghost btn-xs join-item h-7 px-1 text-base-content/60 hover:text-base-content hover:bg-base-200/80"
+                title="Layout Algorithm"
+                data-testid="layout-mode-menu-button"
+                aria-label="Choose Layout Algorithm"
+              >
+                <ChevronDown class="w-3 h-3" />
+              </div>
+              <ul
+                class="dropdown-content menu menu-xs bg-base-100 rounded-box z-[100] w-64 p-1.5 shadow-xl border border-base-300 mt-1.5 font-sans"
+              >
+                <li
+                  class="menu-title text-[10px] uppercase tracking-wider text-base-content/50 px-2 py-1"
+                >
+                  Topology Algorithm
+                </li>
+                {#each LAYOUT_MODES as option}
+                  <li>
+                    <button
+                      type="button"
+                      class:menu-active={layoutMode === option.id}
+                      class="flex items-start justify-between gap-2 py-1.5"
+                      data-testid={`layout-mode-${option.id}`}
+                      onclick={() => onSelectLayoutMode(option.id)}
+                    >
+                      <span class="flex flex-col items-start text-left">
+                        <span class="text-xs font-medium flex items-center gap-1.5">
+                          {#if option.id === "widescreen"}
+                            <LayoutGrid class="w-3.5 h-3.5 opacity-80" />
+                          {:else if option.id === "stress"}
+                            <Network class="w-3.5 h-3.5 opacity-80" />
+                          {:else}
+                            <Workflow class="w-3.5 h-3.5 opacity-80" />
+                          {/if}
+                          {option.label}
+                        </span>
+                        <span class="text-[10px] opacity-65 leading-tight mt-0.5">
+                          {option.description}
+                        </span>
+                      </span>
+                      {#if layoutMode === option.id}
+                        <Check class="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                      {/if}
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            </div>
           </div>
 
-          <div
-            class="tooltip tooltip-bottom text-[10px] font-sans"
-            data-tip="Export Diagram as PNG"
-          >
-            <button
-              class="btn btn-ghost btn-xs btn-square w-7 h-7 rounded-field text-primary/80 hover:text-primary hover:bg-primary/10"
-              onclick={exportToImage}
-              aria-label="Export"
+          <div class="dropdown dropdown-end">
+            <div
+              class="tooltip tooltip-bottom text-[10px] font-sans"
+              data-tip={isExporting
+                ? "Exporting diagram..."
+                : "Export Diagram (PNG / SVG)"}
             >
-              <Camera class="w-3.5 h-3.5" />
-            </button>
+              <div
+                tabindex="0"
+                role="button"
+                class="btn btn-ghost btn-xs btn-square w-7 h-7 rounded-field text-primary/80 hover:text-primary hover:bg-primary/10"
+                class:btn-disabled={isExporting}
+                aria-label="Export"
+                data-testid="export-menu-button"
+              >
+                {#if isExporting}
+                  <span class="loading loading-spinner loading-xs text-primary"></span>
+                {:else}
+                  <Camera class="w-3.5 h-3.5" />
+                {/if}
+              </div>
+            </div>
+            <ul
+              class="dropdown-content menu menu-xs bg-base-100 rounded-box z-[100] w-52 p-1.5 shadow-xl border border-base-300 mt-1.5 font-sans"
+            >
+              <li
+                class="menu-title text-[10px] uppercase tracking-wider text-base-content/50 px-2 py-1"
+              >
+                Export Canvas
+              </li>
+              <li>
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  data-testid="export-png-button"
+                  onclick={() => onExportDiagram("png")}
+                >
+                  <Image class="w-3.5 h-3.5 text-primary" />
+                  <span class="flex-1 text-left">PNG (Fast 2×)</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  data-testid="export-svg-button"
+                  onclick={() => onExportDiagram("svg")}
+                >
+                  <FileCode class="w-3.5 h-3.5 text-secondary" />
+                  <span class="flex-1 text-left">SVG (Vector)</span>
+                </button>
+              </li>
+            </ul>
           </div>
 
           <div class="h-4 w-px bg-base-300/80 mx-0.5"></div>
