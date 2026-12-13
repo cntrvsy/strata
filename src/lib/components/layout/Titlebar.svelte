@@ -231,8 +231,9 @@
         <FileCode class="w-3.5 h-3.5 text-primary opacity-90" />
         <span
           class="text-[9.5px] font-black uppercase tracking-[0.2em] opacity-60 leading-none"
-          >Strata</span
         >
+          Strata
+        </span>
         <span class="text-[9.5px] opacity-30">/</span>
       </div>
 
@@ -250,9 +251,9 @@
               class="flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-bold text-secondary max-w-44 sm:max-w-60 truncate"
             >
               <Sparkles class="w-3 h-3 text-secondary shrink-0" />
-              <span class="capitalize truncate"
-                >{schemaState.sandboxTemplateKey} Demo</span
-              >
+              <span class="capitalize truncate">
+                {schemaState.sandboxTemplateKey} Demo
+              </span>
               <ChevronDown
                 class="w-2.5 h-2.5 opacity-70 shrink-0 ml-0.5 text-secondary"
               />
@@ -338,9 +339,9 @@
               class="flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-bold text-base-content/85 max-w-56 sm:max-w-72 truncate"
             >
               <FolderOpen class="w-3 h-3 text-primary shrink-0" />
-              <span class="truncate font-mono"
-                >{schemaState.filePath.split(/[/\\]/).slice(-2).join("/")}</span
-              >
+              <span class="truncate font-mono">
+                {schemaState.filePath.split(/[/\\]/).slice(-2).join("/")}
+              </span>
               <ChevronDown class="w-2.5 h-2.5 opacity-60 shrink-0 ml-0.5" />
             </div>
           </div>
@@ -361,7 +362,8 @@
                 class="flex items-center gap-2 rounded-field py-1.5 px-2 text-[11px] font-medium"
                 onclick={() => {
                   closeDropdown();
-                  if (schemaState.filePath) PlatformService.openInEditor(schemaState.filePath);
+                  if (schemaState.filePath)
+                    PlatformService.openInEditor(schemaState.filePath);
                 }}
               >
                 <FileCode class="w-3.5 h-3.5 text-primary" />
@@ -397,7 +399,8 @@
         <button
           class="btn btn-ghost btn-xs btn-square w-6 h-6 rounded-field text-base-content/70 hover:text-primary hover:bg-primary/10"
           onclick={() => {
-            if (schemaState.filePath) PlatformService.openInEditor(schemaState.filePath);
+            if (schemaState.filePath)
+              PlatformService.openInEditor(schemaState.filePath);
           }}
           title="Open in Editor (VS Code / Cursor)"
           data-testid="titlebar-quick-open-in-editor"
@@ -422,7 +425,8 @@
           class="flex items-center gap-1.5 px-2 py-0.5 rounded-field bg-warning/10 text-warning text-[10px] font-semibold shrink-0 select-none"
           title="Unsaved changes pending auto-save"
         >
-          <span class="w-1.5 h-1.5 rounded-full bg-warning animate-pulse"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-warning animate-pulse"
+          ></span>
           <span>Unsaved</span>
         </div>
       {:else if schemaState.isRecentlySaved}
@@ -508,7 +512,7 @@
                 <ChevronDown class="w-3 h-3" />
               </div>
               <ul
-                class="dropdown-content menu menu-xs bg-base-100 rounded-box z-[100] w-64 p-1.5 shadow-xl border border-base-300 mt-1.5 font-sans"
+                class="dropdown-content menu menu-xs bg-base-100 rounded-box z-100 w-64 p-1.5 shadow-xl border border-base-300 mt-1.5 font-sans"
               >
                 <li
                   class="menu-title text-[10px] uppercase tracking-wider text-base-content/50 px-2 py-1"
@@ -525,7 +529,9 @@
                       onclick={() => onSelectLayoutMode(option.id)}
                     >
                       <span class="flex flex-col items-start text-left">
-                        <span class="text-xs font-medium flex items-center gap-1.5">
+                        <span
+                          class="text-xs font-medium flex items-center gap-1.5"
+                        >
                           {#if option.id === "widescreen"}
                             <LayoutGrid class="w-3.5 h-3.5 opacity-80" />
                           {:else if option.id === "stress"}
@@ -535,12 +541,16 @@
                           {/if}
                           {option.label}
                         </span>
-                        <span class="text-[10px] opacity-65 leading-tight mt-0.5">
+                        <span
+                          class="text-[10px] opacity-65 leading-tight mt-0.5"
+                        >
                           {option.description}
                         </span>
                       </span>
                       {#if layoutMode === option.id}
-                        <Check class="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                        <Check
+                          class="w-3.5 h-3.5 text-primary shrink-0 mt-0.5"
+                        />
                       {/if}
                     </button>
                   </li>
@@ -565,14 +575,15 @@
                 data-testid="export-menu-button"
               >
                 {#if isExporting}
-                  <span class="loading loading-spinner loading-xs text-primary"></span>
+                  <span class="loading loading-spinner loading-xs text-primary"
+                  ></span>
                 {:else}
                   <Camera class="w-3.5 h-3.5" />
                 {/if}
               </div>
             </div>
             <ul
-              class="dropdown-content menu menu-xs bg-base-100 rounded-box z-[100] w-52 p-1.5 shadow-xl border border-base-300 mt-1.5 font-sans"
+              class="dropdown-content menu menu-xs bg-base-100 rounded-box z-100 w-52 p-1.5 shadow-xl border border-base-300 mt-1.5 font-sans"
             >
               <li
                 class="menu-title text-[10px] uppercase tracking-wider text-base-content/50 px-2 py-1"
@@ -639,7 +650,11 @@
                 }}
               >
                 <Settings class="w-3.5 h-3.5 text-base-content/70" />
-                <span>{schemaState.isSandboxMode ? "Preferences & Editor..." : "Project Settings..."}</span>
+                <span>
+                  {schemaState.isSandboxMode
+                    ? "Preferences & Editor..."
+                    : "Project Settings..."}
+                </span>
               </button>
             </li>
             <div class="h-px bg-base-300/40 my-1"></div>
