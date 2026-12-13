@@ -171,10 +171,10 @@
   <div
     class="fixed inset-0 z-50 flex items-start justify-center bg-neutral/60 backdrop-blur-md pt-20 p-4"
     onclick={(e) => e.target === e.currentTarget && (show = false)}
-  >
     transition:fade={{ duration: 100 }}
     role="dialog"
     aria-modal="true"
+    tabindex="-1"
   >
     <div
       class="bg-base-100 rounded-box w-full max-w-xl shadow-2xl border border-base-300 overflow-hidden flex flex-col"

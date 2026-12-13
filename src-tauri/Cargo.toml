@@ -1,6 +1,6 @@
 [package]
 name = "strata"
-version = "3.3.3"
+version = "3.3.4"
 description = "Visual Architecture Canvas & ERD Studio for Drizzle ORM and Cloudflare Edge"
 authors = ["cntrvsy"]
 edition = "2021"

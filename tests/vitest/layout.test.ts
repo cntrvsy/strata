@@ -86,3 +86,111 @@ describe('Layout Service', () => {
     expect(result).toHaveLength(3);
   });
 });
+
+describe("arrangeLayout multi-mode 22-table hub/star schemas", () => {
+  function buildHubAndStarSchema() {
+    const makeCols = (count: number) =>
+      Array.from({ length: count }, (_, idx) => ({
+        name: idx === 0 ? "id" : `col_${idx}`,
+        definition: idx === 0 ? "text primaryKey" : "text",
+        isPk: idx === 0,
+        isReferences: idx === 1,
+      }));
+
+    const nodes: any[] = [
+      {
+        id: "__clerk_identity__",
+        type: "identity",
+        position: { x: 0, y: 0 },
+        data: { provider: "clerk" },
+      },
+      { id: "user", type: "table", position: { x: 0, y: 0 }, data: { columns: makeCols(4) } },
+      { id: "session", type: "table", position: { x: 0, y: 0 }, data: { columns: makeCols(4) } },
+      { id: "account", type: "table", position: { x: 0, y: 0 }, data: { columns: makeCols(4) } },
+      { id: "verification", type: "table", position: { x: 0, y: 0 }, data: { columns: makeCols(3) } },
+      { id: "organizations", type: "table", position: { x: 0, y: 0 }, data: { columns: makeCols(6) } },
+      ...Array.from({ length: 14 }, (_, i) => ({
+        id: `org_resource_${i + 1}`,
+        type: "table",
+        position: { x: 0, y: 0 },
+        data: { columns: makeCols(5) },
+      })),
+      {
+        id: "RATE_LIMITER_DO",
+        type: "do",
+        position: { x: 0, y: 0 },
+        data: { methods: [{ name: "checkLimit" }], strata: { target: "do" } },
+      },
+      {
+        id: "SESSION_KV",
+        type: "kv",
+        position: { x: 0, y: 0 },
+        data: { patterns: [{ name: "sess:*" }], strata: { target: "kv" } },
+      },
+    ];
+
+    const edges: any[] = [
+      { id: "e-clerk-user", source: "__clerk_identity__", target: "user" },
+      {
+        id: "e-session-user",
+        source: "session",
+        target: "user",
+        data: { isPhysical: true, edgeType: "fk" },
+      },
+      {
+        id: "e-account-user",
+        source: "account",
+        target: "user",
+        data: { isPhysical: true, edgeType: "fk" },
+      },
+      ...Array.from({ length: 14 }, (_, i) => ({
+        id: `e-res-${i + 1}-org`,
+        source: `org_resource_${i + 1}`,
+        target: "organizations",
+        data: { isPhysical: true, edgeType: "fk" },
+      })),
+      { id: "e-org-do", source: "organizations", target: "RATE_LIMITER_DO" },
+      { id: "e-sess-kv", source: "session", target: "SESSION_KV" },
+    ];
+
+    return { nodes, edges };
+  }
+
+  function boxesOverlap(a: any, b: any, w = 220, h = 100) {
+    return (
+      a.position.x < b.position.x + w &&
+      a.position.x + w > b.position.x &&
+      a.position.y < b.position.y + h &&
+      a.position.y + h > b.position.y
+    );
+  }
+
+  for (const mode of ["widescreen", "stress", "layered"] as const) {
+    it(`produces finite, non-overlapping coordinates for 22 nodes in "${mode}" mode`, async () => {
+      const { nodes, edges } = buildHubAndStarSchema();
+      const arranged = await arrangeLayout(nodes, edges, mode);
+
+      expect(arranged).toHaveLength(nodes.length);
+
+      for (const n of arranged) {
+        expect(Number.isFinite(n.position.x)).toBe(true);
+        expect(Number.isFinite(n.position.y)).toBe(true);
+      }
+
+      for (let i = 0; i < arranged.length; i++) {
+        for (let j = i + 1; j < arranged.length; j++) {
+          expect(boxesOverlap(arranged[i], arranged[j])).toBe(false);
+        }
+      }
+
+      if (mode === "widescreen") {
+        const minX = Math.min(...arranged.map((n) => n.position.x));
+        const maxX = Math.max(...arranged.map((n) => n.position.x + 220));
+        const minY = Math.min(...arranged.map((n) => n.position.y));
+        const maxY = Math.max(...arranged.map((n) => n.position.y + 180));
+        const aspect = (maxX - minX) / Math.max(1, maxY - minY);
+        expect(aspect).toBeGreaterThan(0.75);
+      }
+    });
+  }
+});
